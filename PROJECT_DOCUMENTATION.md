@@ -182,6 +182,30 @@ These are proposed future technologies, not all implemented in the current proto
 FORME is designed around a central Personal Style Profile connected to six fashion intelligence modules.
 
 ### 6.1 Architecture Diagram
+```mermaid
+flowchart TD
+    A["FORME Platform"] --> B["Personal Style Profile"]
+
+    B --> C["Body Intelligence"]
+    B --> D["Colour Intelligence"]
+    B --> E["AI Personal Stylist"]
+    B --> F["Digital Wardrobe"]
+    B --> G["Shopping Intelligence"]
+    B --> H["Universal Fit Engine"]
+
+    C --> I["Recommendation Layer"]
+    D --> I
+    E --> I
+    F --> I
+    G --> I
+    H --> I
+
+    I --> J["Personalised Fashion Recommendations"]
+    J --> K["User Interface"]
+
+    B <--> L["Data Layer"]
+    I <--> L
+   ``` 
 
 ### 6.2 Architecture Components
 
