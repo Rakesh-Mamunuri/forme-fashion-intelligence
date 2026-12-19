@@ -181,9 +181,6 @@ These are proposed future technologies, not all implemented in the current proto
 
 FORME is designed around a central Personal Style Profile connected to six fashion intelligence modules.
 
-6.1 Architecture Diagram
-
-flowchart TD
 ### 6.1 Architecture Diagram
 
 ```mermaid
