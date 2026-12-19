@@ -81,3 +81,8 @@ Concept development, product vision and AI-assisted prototype development.
 ---
 
 FORME — KNOW YOUR FORM. DEFINE YOUR STYLE.
+
+## 📸 Application Preview
+
+### Homepage
+![FORME Homepage](Screenshot_2026-12-19-14-51-53-602_com.android.chrome.jpg)
