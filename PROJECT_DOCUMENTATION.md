@@ -148,21 +148,25 @@ Proposed capabilities:
 
 The long-term system should use verified garment measurements rather than relying only on generic brand size labels.
 
-5. Technology Stack
 
-Current Prototype Technologies
 
-Technology| Purpose
-HTML| Application structure
-CSS| Styling and responsive presentation
-JavaScript| Application logic
-React| Component-based user interface
-Browser Local Storage| Local data persistence
-Google AI Studio| AI-assisted development
+
+## 5. Technology Stack
+
+### 5.1 Current Prototype Technologies
+
+| Technology | Purpose |
+|---|---|
+| HTML | Application structure |
+| CSS | Styling and responsive presentation |
+| JavaScript | Application logic |
+| React | Component-based user interface |
+| Browser Local Storage | Local data persistence |
+| Google AI Studio | AI-assisted development |
 
 The current prototype is a browser-based application.
 
-Future Technology Requirements
+### 5.2 Future Technology Requirements
 
 The production platform may require:
 
@@ -177,7 +181,9 @@ The production platform may require:
 
 These are proposed future technologies, not all implemented in the current prototype.
 
-6. System Architecture
+---
+
+## 6. System Architecture
 
 FORME is designed around a central Personal Style Profile connected to six fashion intelligence modules.
 
@@ -199,37 +205,40 @@ flowchart TD
     G --> J
     H --> J
     I --> J
+    J --> K[User Dashboard]
 ```
 
-6.2 Architecture Components
+### 6.2 Architecture Components
 
-1. User Interface
+**User Interface**
 
 Provides onboarding, profile management, navigation and access to the six platform modules.
 
-2. Personal Style Profile
+**Personal Style Profile**
 
 Acts as the central profile for user-provided measurements, preferences and styling information.
 
-3. Intelligence Modules
+**Intelligence Modules**
 
 Each module focuses on a particular aspect of fashion intelligence, including body proportions, colours, styling, wardrobe and clothing fit.
 
-4. Recommendation Layer
+**Recommendation Layer**
 
 The proposed recommendation layer will combine relevant profile information and module outputs to generate personalised guidance.
 
-5. Data Layer
+**Data Layer**
 
 The current prototype uses browser-based Local Storage and predefined demonstration data.
 
-Architecture Note: This diagram represents the proposed platform architecture. The current prototype does not yet implement the complete production architecture, a dedicated backend or genuine AI inference services.
+**Architecture Note:** This diagram represents the proposed platform architecture. The current prototype does not yet implement the complete production architecture, a dedicated backend or genuine AI inference services.
 
-7. Current Development Status
+---
+
+## 7. Current Development Status
 
 The current interactive prototype demonstrates the proposed platform experience.
 
-Implemented prototype areas include:
+### 7.1 Implemented Prototype Areas
 
 - Landing page and onboarding experience.
 - Personal profile interface.
@@ -244,6 +253,24 @@ Implemented prototype areas include:
 Some functionality uses predefined or simulated logic.
 
 The current prototype should not be considered a fully operational AI-powered fashion recommendation platform.
+
+### 7.2 Current Limitations
+
+The following areas require further development:
+
+- Genuine AI-powered body analysis.
+- Reliable body proportion calculations.
+- Actual image-based colour analysis.
+- AI-generated personalised styling.
+- Verified brand-specific garment measurements.
+- More accurate cross-brand size recommendations.
+- Production backend and database.
+- Secure user accounts and data management.
+- Live shopping and product integrations.
+- Extensive testing with real users.
+
+These limitations provide a roadmap for future engineering and product development.
+
 
 8. Current Limitations
 
