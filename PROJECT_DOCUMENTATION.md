@@ -208,6 +208,7 @@ flowchart TD
     J --> K[User Dashboard]
 ```
 
+
 ### 6.2 Architecture Components
 
 **User Interface**
