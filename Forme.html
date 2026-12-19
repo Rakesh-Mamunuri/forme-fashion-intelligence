@@ -1,0 +1,1539 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FORME — Reviewed Interactive Preview</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@300;400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              ivory: '#F7F5F0',
+              beige: '#EAE4DC',
+              stone: '#D8D1C7',
+              taupe: '#9C9488',
+              charcoal: '#1A1918',
+              espresso: '#2C2A27',
+              olive: '#5D6658',
+              'olive-muted': '#767F70',
+            },
+            fontFamily: {
+              serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+              sans: ['Inter', 'system-ui', 'sans-serif'],
+            },
+            letterSpacing: {
+              editorial: '0.18em',
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      body {
+        background-color: #F7F5F0;
+        color: #1A1918;
+        font-family: 'Inter', system-ui, sans-serif;
+      }
+      h1, h2, h3, h4, .font-serif {
+        font-family: 'Cormorant Garamond', Georgia, serif;
+      }
+      @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(8px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      .animate-editorial {
+        animation: fadeIn 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      }
+    </style>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  </head>
+  <body class="antialiased selection:bg-[#5D6658] selection:text-[#F7F5F0]">
+    <div id="root"></div>
+
+    <script type="text/babel">
+      const { useState, useEffect } = React;
+
+      /* ---------------- ICONS ---------------- */
+      const Icon = ({ path, className = 'w-4 h-4' }) => (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={className}>
+          {path}
+        </svg>
+      );
+
+      const Icons = {
+        ArrowRight: (p) => <Icon {...p} path={<><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></>} />,
+        ArrowLeft: (p) => <Icon {...p} path={<><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></>} />,
+        ArrowUpRight: (p) => <Icon {...p} path={<><path d="M7 17 17 7"/><path d="M7 7h10v10"/></>} />,
+        RotateCcw: (p) => <Icon {...p} path={<><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></>} />,
+        Check: (p) => <Icon {...p} path={<path d="M20 6 9 17l-5-5"/>} />,
+        X: (p) => <Icon {...p} path={<><path d="M18 6 6 18"/><path d="m6 6 12 12"/></>} />,
+        Menu: (p) => <Icon {...p} path={<><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></>} />,
+        Trash2: (p) => <Icon {...p} path={<><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></>} />,
+        RefreshCw: (p) => <Icon {...p} path={<><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></>} />,
+        Info: (p) => <Icon {...p} path={<><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></>} />,
+        Edit3: (p) => <Icon {...p} path={<><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></>} />,
+      };
+
+      /* ---------------- DATA & FORMATTERS ---------------- */
+      const formatInr = (amt) =>
+        new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(amt);
+
+      const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+
+      const EDITORIAL_IMAGES = {
+        hero: 'https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&w=1400&q=85',
+        minimalist: 'https://images.unsplash.com/photo-1617137968427-85924c800a22?auto=format&fit=crop&w=1000&q=80',
+      };
+
+      const DEFAULT_PROFILE = {
+        name: 'Aarav Mehta',
+        age: 29,
+        heightCm: 179,
+        weightKg: 74,
+        measurements: { chestCm: 100, waistCm: 81, shoulderCm: 46, inseamCm: 81 },
+        undertone: 'Warm Olive',
+        preferredFit: 'Tailored',
+        stylePreferences: ['Quiet Luxury', 'Minimalist', 'Smart Casual'],
+        budget: 'Mid-Luxury',
+        shoppingPriorities: ['Versatile Capsule Pieces', 'Breathable Indian-Weather Fabrics', 'Precise Fit'],
+        usualSize: 'M',
+        onboardingCompleted: true,
+      };
+
+      const DEFAULT_WARDROBE = [
+        { id: 'w-1', name: 'Unstructured Wool-Blend Blazer', category: 'Outerwear', colourName: 'Warm Charcoal', colourHex: '#2C2A27', brand: 'Massimo Dutti', fit: 'Tailored' },
+        { id: 'w-2', name: 'Heavyweight Supima Crewneck Tee', category: 'Tops', colourName: 'Ecru Ivory', colourHex: '#EFECE4', brand: 'COS', fit: 'Relaxed' },
+        { id: 'w-3', name: 'Pleated Relaxed-Taper Trousers', category: 'Trousers', colourName: 'Stone Taupe', colourHex: '#B6ADA0', brand: 'COS', fit: 'Tailored' },
+        { id: 'w-4', name: 'Crisp Poplin Relaxed Overshirt', category: 'Tops', colourName: 'Muted Olive', colourHex: '#5D6658', brand: 'ZARA', fit: 'Relaxed' },
+        { id: 'w-5', name: 'Merino Fine-Gauge Knit Polo', category: 'Tops', colourName: 'Espresso Brown', colourHex: '#43362E', brand: 'Massimo Dutti', fit: 'Tailored' },
+        { id: 'w-6', name: 'Selvedge Straight-Cut Denim', category: 'Trousers', colourName: 'Deep Indigo', colourHex: '#232B38', brand: 'Uniqlo', fit: 'Tailored' },
+        { id: 'w-7', name: 'Minimalist Calfskin Low Sneakers', category: 'Footwear', colourName: 'Chalk White', colourHex: '#EAE7DF', brand: 'Perona', fit: 'Tailored' },
+        { id: 'w-8', name: 'Suede Penny Loafers', category: 'Footwear', colourName: 'Snuff Tobacco', colourHex: '#7A5438', brand: 'Massimo Dutti', fit: 'Tailored' },
+        { id: 'w-9', name: 'Full-Grain Dress Belt', category: 'Accessories', colourName: 'Dark Espresso', colourHex: '#2E221B', brand: 'Suitsupply', fit: 'Tailored' },
+      ];
+
+      const DEFAULT_SAVED_OUTFITS = [
+        { id: 'so-1', name: 'Studio Uniform', occasion: 'Office', itemIds: ['w-1', 'w-2', 'w-3', 'w-8'] },
+        { id: 'so-2', name: 'Evening Olive & Espresso', occasion: 'Date', itemIds: ['w-5', 'w-3', 'w-8', 'w-9'] },
+      ];
+
+      function buildTopSpecs(chestShift, shoulderShift, lengthShift) {
+        return [
+          { size: 'XS', garmentChestCm: 96 + chestShift, garmentShoulderCm: 43 + shoulderShift, garmentLengthCm: 69 + lengthShift },
+          { size: 'S', garmentChestCm: 102 + chestShift, garmentShoulderCm: 44.5 + shoulderShift, garmentLengthCm: 71 + lengthShift },
+          { size: 'M', garmentChestCm: 108 + chestShift, garmentShoulderCm: 46 + shoulderShift, garmentLengthCm: 73 + lengthShift },
+          { size: 'L', garmentChestCm: 114 + chestShift, garmentShoulderCm: 48 + shoulderShift, garmentLengthCm: 75 + lengthShift },
+          { size: 'XL', garmentChestCm: 121 + chestShift, garmentShoulderCm: 50 + shoulderShift, garmentLengthCm: 77 + lengthShift },
+          { size: 'XXL', garmentChestCm: 129 + chestShift, garmentShoulderCm: 52 + shoulderShift, garmentLengthCm: 79 + lengthShift },
+        ];
+      }
+
+      function buildTrouserSpecs(waistShift, inseam, thighEase) {
+        return [
+          { label: '28', letter: 'XS', garmentWaistCm: 74 + waistShift, standardInseamCm: inseam - 2, thighEaseCm: thighEase },
+          { label: '30', letter: 'S', garmentWaistCm: 79 + waistShift, standardInseamCm: inseam - 1, thighEaseCm: thighEase },
+          { label: '32', letter: 'M', garmentWaistCm: 84 + waistShift, standardInseamCm: inseam, thighEaseCm: thighEase },
+          { label: '34', letter: 'L', garmentWaistCm: 89 + waistShift, standardInseamCm: inseam + 1, thighEaseCm: thighEase },
+          { label: '36', letter: 'XL', garmentWaistCm: 95 + waistShift, standardInseamCm: inseam + 1, thighEaseCm: thighEase },
+          { label: '38', letter: 'XXL', garmentWaistCm: 101 + waistShift, standardInseamCm: inseam + 2, thighEaseCm: thighEase },
+        ];
+      }
+
+      const BRAND_GARMENT_PROFILES = [
+        {
+          brand: 'Massimo Dutti', indiaAvailability: 'Major Metros & Online (India)',
+          cutPhilosophy: 'Mediterranean tailored block with cleaner waist suppression and closer upper-arm ease.',
+          topSpecs: buildTopSpecs(-2.5, -0.5, 0), outerwearEaseAdjustCm: 2, trouserSpecs: buildTrouserSpecs(-0.5, 81, 4),
+          sizingNotes: { Tops: 'Slightly narrower chest allowance than Scandinavian labels.', Trousers: 'Clean tailored leg with moderate thigh room.', Outerwear: 'Higher armholes and defined chest pitch.' },
+        },
+        {
+          brand: 'Andamen', indiaAvailability: 'D2C & Flagships (India)',
+          cutPhilosophy: 'Tailored for Indian male chest-to-waist proportions and humid-climate fabrics.',
+          topSpecs: buildTopSpecs(0, 0, 0), outerwearEaseAdjustCm: 2.5, trouserSpecs: buildTrouserSpecs(0.5, 80, 5),
+          sizingNotes: { Tops: 'Calibrated for Indian shoulder and ribcage proportions.', Trousers: 'Comfortable seat and breathable thigh ease.', Outerwear: 'Lightly structured overshirts and jackets.' },
+        },
+        {
+          brand: 'Uniqlo', indiaAvailability: 'Delhi NCR, Mumbai, Bengaluru & Online',
+          cutPhilosophy: 'Balanced Asian-Global everyday block calibrated for predictable layering ease.',
+          topSpecs: buildTopSpecs(1, 0, -0.5), outerwearEaseAdjustCm: 3, trouserSpecs: buildTrouserSpecs(0, 79, 5.5),
+          sizingNotes: { Tops: 'Consistent torso ease; solid reference baseline.', Trousers: 'True waist spec with complimentary store hemming.', Outerwear: 'Balanced chest allowance for knitwear.' },
+        },
+        {
+          brand: 'ZARA', indiaAvailability: 'Pan-India Flagships & App',
+          cutPhilosophy: 'Narrower tailored core block with slightly shorter casual lengths.',
+          topSpecs: buildTopSpecs(-3, -1, -1.5), outerwearEaseAdjustCm: 1.5, trouserSpecs: buildTrouserSpecs(-1, 79, 3),
+          sizingNotes: { Tops: 'Slim/Regular shirting runs snug through chest and shoulder width.', Trousers: 'Trimmer seat and slightly shorter inseam.', Outerwear: 'Blazers run close across upper back.' },
+        },
+        {
+          brand: 'COS', indiaAvailability: 'Global / Curated Import',
+          cutPhilosophy: 'Architectural Scandinavian block with generous chest room and dropped shoulders.',
+          topSpecs: buildTopSpecs(4.5, 1.5, 1), outerwearEaseAdjustCm: 4, trouserSpecs: buildTrouserSpecs(0.5, 80, 8),
+          sizingNotes: { Tops: 'Built with ~4–5cm extra garment chest ease for drape.', Trousers: 'Mid-to-high rise with generous thigh room.', Outerwear: 'Roomy volume designed for layering.' },
+        },
+        {
+          brand: 'Marks & Spencer', indiaAvailability: 'Pan-India Stores & Online',
+          cutPhilosophy: 'Classic British regular/tailored blocks with forgiving torso comfort.',
+          topSpecs: buildTopSpecs(3, 0.5, 1), outerwearEaseAdjustCm: 3.5, trouserSpecs: buildTrouserSpecs(1, 81, 6),
+          sizingNotes: { Tops: 'Regular fit carries generous ribcage ease.', Trousers: 'Multiple inseam lengths (29", 31", 33") stocked in India.', Outerwear: 'Traditional shoulder width and comfortable chest.' },
+        },
+        {
+          brand: 'Rare Rabbit', indiaAvailability: 'Pan-India Retail & Online',
+          cutPhilosophy: 'Contemporary Indian smart-casual block with tapered waist and slim sleeves.',
+          topSpecs: buildTopSpecs(-2, -0.5, -0.5), outerwearEaseAdjustCm: 1.5, trouserSpecs: buildTrouserSpecs(-0.5, 80, 3.5),
+          sizingNotes: { Tops: 'Tapered torso; size up if preferring airflow.', Trousers: 'Slim-tapered silhouette with moderate stretch.', Outerwear: 'Closer chest fit.' },
+        },
+      ];
+
+      const INDIA_SHOPPING_CATALOG = [
+        {
+          id: 'p-1', name: 'Linen-Cotton Camp Collar Shirt', brand: 'Andamen', category: 'Tops', priceInr: 4490, budgetTier: 'Accessible',
+          colourName: 'Ivory Sand', colourHex: '#EAE2D3', fit: 'Tailored',
+          imageUrl: 'https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?auto=format&fit=crop&w=900&q=80',
+          styleTags: ['Quiet Luxury', 'Smart Casual', 'Minimalist'], undertones: ['Warm Olive', 'Warm Golden', 'Neutral Balanced', 'Deep Rich'],
+          priorityTags: ['Breathable Indian-Weather Fabrics', 'Versatile Capsule Pieces'],
+        },
+        {
+          id: 'p-2', name: 'Single-Pleat High-Twist Wool Trousers', brand: 'Massimo Dutti', category: 'Trousers', priceInr: 10990, budgetTier: 'Mid-Luxury',
+          colourName: 'Deep Olive', colourHex: '#464E41', fit: 'Tailored',
+          imageUrl: 'https://images.unsplash.com/photo-1473966968600-fa801b869a1a?auto=format&fit=crop&w=900&q=80',
+          styleTags: ['Classic Tailoring', 'Quiet Luxury', 'Smart Casual'], undertones: ['Warm Olive', 'Warm Golden', 'Neutral Balanced'],
+          priorityTags: ['Office-to-Evening Wear', 'Precise Fit', 'Versatile Capsule Pieces'],
+        },
+        {
+          id: 'p-3', name: 'Double-Faced Wool Overcoat', brand: 'COS', category: 'Outerwear', priceInr: 23500, budgetTier: 'Mid-Luxury',
+          colourName: 'Warm Camel', colourHex: '#B6936B', fit: 'Relaxed',
+          imageUrl: 'https://images.unsplash.com/photo-1539533018447-63fcce2678e3?auto=format&fit=crop&w=900&q=80',
+          styleTags: ['Quiet Luxury', 'Minimalist', 'Classic Tailoring'], undertones: ['Warm Olive', 'Warm Golden', 'Deep Rich'],
+          priorityTags: ['Seasonal Layering', 'Understated Tailoring'],
+        },
+        {
+          id: 'p-4', name: 'Supima Interlock Mock-Neck Tee', brand: 'Uniqlo', category: 'Tops', priceInr: 1990, budgetTier: 'Accessible',
+          colourName: 'Charcoal Slate', colourHex: '#333638', fit: 'Tailored',
+          imageUrl: 'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=900&q=80',
+          styleTags: ['Minimalist', 'Smart Casual', 'Contemporary Street'], undertones: ['Cool Fair', 'Neutral Balanced', 'Warm Olive'],
+          priorityTags: ['Versatile Capsule Pieces', 'Breathable Indian-Weather Fabrics'],
+        },
+        {
+          id: 'p-5', name: 'Unlined Suede Chore Jacket', brand: 'ZARA', category: 'Outerwear', priceInr: 9990, budgetTier: 'Mid-Luxury',
+          colourName: 'Warm Tobacco', colourHex: '#7D583A', fit: 'Structured',
+          imageUrl: 'https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=900&q=80',
+          styleTags: ['Smart Casual', 'Quiet Luxury', 'Contemporary Street'], undertones: ['Warm Olive', 'Warm Golden', 'Deep Rich'],
+          priorityTags: ['Office-to-Evening Wear', 'Seasonal Layering'],
+        },
+        {
+          id: 'p-6', name: 'Handcrafted Leather Chelsea Boots', brand: 'Perona', category: 'Footwear', priceInr: 28500, budgetTier: 'Designer',
+          colourName: 'Espresso Black', colourHex: '#211E1C', fit: 'Tailored',
+          imageUrl: 'https://images.unsplash.com/photo-1638247025967-b4e38f787b76?auto=format&fit=crop&w=900&q=80',
+          styleTags: ['Quiet Luxury', 'Minimalist', 'Classic Tailoring'], undertones: ['Warm Olive', 'Neutral Balanced', 'Cool Fair', 'Deep Rich'],
+          priorityTags: ['Understated Tailoring', 'Office-to-Evening Wear'],
+        },
+        {
+          id: 'p-7', name: 'Pure Linen Tailored Jacket', brand: 'Marks & Spencer', category: 'Outerwear', priceInr: 8999, budgetTier: 'Mid-Luxury',
+          colourName: 'Oatmeal Stone', colourHex: '#D4CCC0', fit: 'Structured',
+          imageUrl: 'https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&w=900&q=80',
+          styleTags: ['Classic Tailoring', 'Smart Casual'], undertones: ['Warm Olive', 'Warm Golden', 'Deep Rich', 'Neutral Balanced'],
+          priorityTags: ['Breathable Indian-Weather Fabrics', 'Understated Tailoring'],
+        },
+        {
+          id: 'p-8', name: 'Textured Mercerised Knit Shirt', brand: 'Rare Rabbit', category: 'Tops', priceInr: 3990, budgetTier: 'Accessible',
+          colourName: 'Mineral Sage', colourHex: '#7A8475', fit: 'Slim',
+          imageUrl: 'https://images.unsplash.com/photo-1620799140408-edc6dcb6d633?auto=format&fit=crop&w=900&q=80',
+          styleTags: ['Smart Casual', 'Contemporary Street'], undertones: ['Cool Fair', 'Neutral Balanced', 'Warm Olive'],
+          priorityTags: ['Office-to-Evening Wear', 'Precise Fit'],
+        },
+      ];
+
+      const SWATCH_PRESETS = [
+        { name: 'Charcoal Black', hex: '#1F1E1C' },
+        { name: 'Warm Ivory', hex: '#EFECE4' },
+        { name: 'Stone Taupe', hex: '#B6ADA0' },
+        { name: 'Muted Olive', hex: '#5D6658' },
+        { name: 'Espresso Brown', hex: '#43362E' },
+        { name: 'Camel Sand', hex: '#B6936B' },
+        { name: 'Midnight Navy', hex: '#1E2738' },
+        { name: 'Burgundy Wine', hex: '#5E2B31' },
+      ];
+
+      /* ---------------- VALIDATION ---------------- */
+      function validateCore({ name, age, heightCm, weightKg }) {
+        const e = {};
+        if (!name.trim() || name.trim().length < 2) e.name = 'Enter at least 2 characters.';
+        if (age !== undefined && (!Number.isFinite(age) || age < 16 || age > 95)) e.age = 'Age must be 16–95 or blank.';
+        if (!Number.isFinite(heightCm) || heightCm < 140 || heightCm > 220) e.heightCm = 'Height must be 140–220 cm.';
+        if (!Number.isFinite(weightKg) || weightKg < 40 || weightKg > 180) e.weightKg = 'Weight must be 40–180 kg.';
+        return e;
+      }
+
+      function validateMeas(m, heightCm) {
+        const e = {};
+        const check = (k, min, max, lbl) => {
+          if (m[k] === undefined) return;
+          if (!Number.isFinite(m[k]) || m[k] < min || m[k] > max) e[k] = `${lbl} must be ${min}–${max} cm.`;
+        };
+        check('chestCm', 75, 145, 'Chest');
+        check('waistCm', 60, 140, 'Waist');
+        check('shoulderCm', 36, 62, 'Shoulder');
+        check('inseamCm', 60, 105, 'Inseam');
+        if (m.chestCm && m.waistCm && m.waistCm - m.chestCm > 18) e.waistCm = 'Waist looks unusually high relative to chest.';
+        if (heightCm && m.inseamCm && m.inseamCm >= heightCm * 0.62) e.inseamCm = 'Inseam cannot exceed ~62% of height.';
+        return e;
+      }
+
+      /* ---------------- INTELLIGENCE ENGINE ---------------- */
+      function analyzeBodyProportions(profile) {
+        const { heightCm, weightKg, measurements } = profile;
+        const bmiEstimate = Number((weightKg / ((heightCm / 100) ** 2)).toFixed(1));
+        const estChest = clamp(Math.round(heightCm * 0.36 + weightKg * 0.48), 80, 138);
+        const estWaist = clamp(Math.round(heightCm * 0.24 + weightKg * 0.51), 66, 130);
+        const estShoulder = clamp(Math.round(heightCm * 0.256), 39, 58);
+        const estInseam = clamp(Math.round(heightCm * 0.452), 68, 98);
+
+        const chestCm = measurements.chestCm ?? estChest;
+        const waistCm = measurements.waistCm ?? estWaist;
+        const shoulderCm = measurements.shoulderCm ?? estShoulder;
+        const inseamCm = measurements.inseamCm ?? estInseam;
+
+        const measurementSources = {
+          chest: measurements.chestCm !== undefined ? 'measured' : 'estimated',
+          waist: measurements.waistCm !== undefined ? 'measured' : 'estimated',
+          shoulder: measurements.shoulderCm !== undefined ? 'measured' : 'estimated',
+          inseam: measurements.inseamCm !== undefined ? 'measured' : 'estimated',
+        };
+        const hasAnyEstimate = Object.values(measurementSources).some((s) => s === 'estimated');
+
+        const dropCm = Number((chestCm - waistCm).toFixed(1));
+        const chestToWaistRatio = Number((chestCm / waistCm).toFixed(2));
+        const shoulderToHeightRatio = Number((shoulderCm / heightCm).toFixed(2));
+        const inseamToHeightRatio = Number((inseamCm / heightCm).toFixed(2));
+
+        let frameType = 'Balanced Classic';
+        if (dropCm >= 18 || chestToWaistRatio >= 1.24) frameType = 'Athletic Inverted-V';
+        else if (dropCm >= 13 || chestToWaistRatio >= 1.16) frameType = 'Tailored Trapezoid';
+        else if (dropCm <= 6) frameType = waistCm > chestCm ? 'Relaxed Mid-Section' : 'Straight Columnar';
+        else if (dropCm <= 10) frameType = 'Straight Columnar';
+
+        let verticalBalance = 'Balanced Torso & Leg';
+        if (inseamToHeightRatio >= 0.465) verticalBalance = 'Longer Leg / Compact Torso';
+        else if (inseamToHeightRatio <= 0.435) verticalBalance = 'Elongated Torso / Shorter Inseam';
+
+        const fitWord = profile.preferredFit.toLowerCase();
+        return {
+          frameType, dropCm, chestToWaistRatio, shoulderToHeightRatio, inseamToHeightRatio, bmiEstimate, verticalBalance,
+          measurementsUsed: { chestCm, waistCm, shoulderCm, inseamCm },
+          measurementSources, hasAnyEstimate,
+          silhouetteGuidance: {
+            shirts: frameType === 'Athletic Inverted-V'
+              ? `With a ${dropCm}cm drop, choose ${fitWord} shirting with subtle back darts so fabric follows your ribcage without waist bunching.`
+              : `Align shoulder seams near ~${shoulderCm}cm with clean ${fitWord} ribcage ease (7–10cm over your ${chestCm}cm chest).`,
+            trousers: verticalBalance === 'Elongated Torso / Shorter Inseam'
+              ? `Mid-to-high rise trousers with a single pleat and minimal break at your ${inseamCm}cm inseam visually lengthen the lower frame.`
+              : `Relaxed-tapered or straight trousers calibrated around an ${inseamCm}cm inseam maintain clean drape.`,
+            jackets: frameType === 'Athletic Inverted-V'
+              ? 'Unstructured soft-shoulder blazers honour natural breadth without exaggerated padding.'
+              : 'Lightly structured shoulders with 8–9cm lapels build crisp architectural framing.',
+          },
+          stylingTips: [
+            `Chest-to-Waist Ratio is ${chestToWaistRatio} (drop ${dropCm}cm) — best served by ${fitWord} cuts without button pulling.`,
+            inseamToHeightRatio <= 0.44 ? 'Tonal trouser-to-footwear continuity adds visual leg length.' : 'Cuffed 4cm hems or subtle contrast break stature cleanly.',
+            heightCm >= 182 ? 'Longer coats and textured knits sit naturally on your stature.' : 'Keep casual jackets hitting near the hip bone to preserve leg proportion.',
+          ],
+        };
+      }
+
+      function analyzeColourPalette(undertone) {
+        const palettes = {
+          'Warm Olive': {
+            undertone: 'Warm Olive', seasonName: 'Deep Autumn / Earthy Atelier',
+            summary: 'Golden-olive warmth harmonizes with warm charcoals, muted olives, ecru ivory, and espresso.',
+            metalRecommendation: 'Brushed Warm Gold, Antique Brass, Tortoiseshell',
+            suitableColours: [
+              { name: 'Warm Charcoal', hex: '#2C2A27', note: 'Richer near olive skin than stark black' },
+              { name: 'Ecru Ivory', hex: '#EFECE4', note: 'Brightens complexion without clinical glare' },
+              { name: 'Muted Olive', hex: '#5D6658', note: 'Echoes natural skin warmth' },
+              { name: 'Espresso Brown', hex: '#43362E', note: 'Signature warm dark neutral' },
+              { name: 'Camel Sand', hex: '#B6936B', note: 'Elevated outerwear warmth' },
+              { name: 'Terracotta Rust', hex: '#8F4D37', note: 'Measured accent tone' },
+            ],
+            avoidColours: [
+              { name: 'Optic Stark White', hex: '#FFFFFF', note: 'Swap for ecru or ivory' },
+              { name: 'Icy Pastel Pink', hex: '#F2C6D0', note: 'Clashes with olive base' },
+              { name: 'Neon Cobalt', hex: '#1F51FF', note: 'Overpowers natural features' },
+            ],
+          },
+          'Warm Golden': {
+            undertone: 'Warm Golden', seasonName: 'Warm Autumn / Sunlit Heritage',
+            summary: 'Golden warmth thrives in camel, tobacco, warm navy, cream linen, and forest moss.',
+            metalRecommendation: 'Champagne Gold, Bronze, Warm Horn',
+            suitableColours: [
+              { name: 'Tobacco Suede', hex: '#7D583A', note: 'Illuminates golden tones' },
+              { name: 'Cream Linen', hex: '#F3EDE0', note: 'Ideal shirting base' },
+              { name: 'Forest Moss', hex: '#384A3A', note: 'Grounds tailoring' },
+              { name: 'Warm Navy', hex: '#222F42', note: 'Crisp suiting anchor' },
+              { name: 'Stone Taupe', hex: '#B6ADA0', note: 'Quiet trouser base' },
+              { name: 'Ochre Amber', hex: '#B88339', note: 'Rich knit accent' },
+            ],
+            avoidColours: [
+              { name: 'Cool Silver Grey', hex: '#C0C6CC', note: 'Can leave skin looking flat' },
+              { name: 'Acid Lime', hex: '#B5E61D', note: 'Creates harsh colour cast' },
+              { name: 'Blue-Black', hex: '#0B0E14', note: 'Too stark near jawline' },
+            ],
+          },
+          'Neutral Balanced': {
+            undertone: 'Neutral Balanced', seasonName: 'Soft Architectural Neutral',
+            summary: 'Balanced undertones carry mineral greys, navy, and warm stone tones effortlessly.',
+            metalRecommendation: 'Brushed Platinum, Satin Steel, Matte Gold',
+            suitableColours: [
+              { name: 'Midnight Navy', hex: '#1E2738', note: 'Structural anchor' },
+              { name: 'Soft Stone', hex: '#C9C2B8', note: 'Tonal layering hero' },
+              { name: 'Mineral Sage', hex: '#7A8475', note: 'Muted contrast' },
+              { name: 'Charcoal Black', hex: '#1F1E1C', note: 'Minimalist base' },
+              { name: 'Off-White', hex: '#F4F1EA', note: 'Clean shirting' },
+              { name: 'Oxblood', hex: '#592B30', note: 'Evening accent' },
+            ],
+            avoidColours: [
+              { name: 'Oversaturated Orange', hex: '#FF5E1A', note: 'Breaks understated balance' },
+              { name: 'Electric Cyan', hex: '#00C2E0', note: 'Feels synthetic' },
+              { name: 'Washed Yellow', hex: '#EFE08B', note: 'Lacks collar definition' },
+            ],
+          },
+          'Cool Fair': {
+            undertone: 'Cool Fair', seasonName: 'Nordic Minimalist / Cool Summer',
+            summary: 'Cool complexions shine in blue-based neutrals, slate greys, charcoal, and cool off-whites.',
+            metalRecommendation: 'Brushed Silver, White Gold, Stainless Steel',
+            suitableColours: [
+              { name: 'Slate Charcoal', hex: '#34383D', note: 'Balanced dark anchor' },
+              { name: 'Crisp Chalk', hex: '#F2F3F5', note: 'Clean brightness' },
+              { name: 'Dusty Slate Blue', hex: '#637A8F', note: 'Enhances natural clarity' },
+              { name: 'Deep Navy', hex: '#1A2436', note: 'Suiting staple' },
+              { name: 'Cool Pewter', hex: '#8B8F94', note: 'Tonal knitwear shade' },
+              { name: 'Burgundy Plum', hex: '#542A37', note: 'Evening depth' },
+            ],
+            avoidColours: [
+              { name: 'Mustard Yellow', hex: '#C89D28', note: 'Emphasizes redness' },
+              { name: 'Warm Terracotta', hex: '#B55B3B', note: 'Clashes with cool base' },
+              { name: 'Yellow-Beige', hex: '#D8C394', note: 'Can look muddy near face' },
+            ],
+          },
+          'Deep Rich': {
+            undertone: 'Deep Rich', seasonName: 'Deep Winter / Rich Editorial',
+            summary: 'Rich skin tones carry bold contrast and warmth—ivory, camel, emerald olive, and obsidian look magnetic.',
+            metalRecommendation: 'Warm 18k Gold, Polished Silver, Dark Gunmetal',
+            suitableColours: [
+              { name: 'Warm Ivory', hex: '#F5F0E6', note: 'Luminous contrast' },
+              { name: 'Rich Camel', hex: '#BA8F5E', note: 'Editorial outerwear shade' },
+              { name: 'Obsidian Black', hex: '#161615', note: 'Monochromatic power' },
+              { name: 'Deep Emerald Olive', hex: '#34473A', note: 'Velvety depth' },
+              { name: 'Cognac Leather', hex: '#8C4E2B', note: 'Footwear & belt warmth' },
+              { name: 'Deep Burgundy', hex: '#5D232A', note: 'Evening richness' },
+            ],
+            avoidColours: [
+              { name: 'Muddy Taupe', hex: '#7A7268', note: 'Lacks crisp separation' },
+              { name: 'Dusty Pale Mint', hex: '#BBD1C5', note: 'Can appear chalky' },
+              { name: 'Flat Mid-Brown', hex: '#635147', note: 'Choose deeper espresso or cognac' },
+            ],
+          },
+        };
+        return palettes[undertone] || palettes['Warm Olive'];
+      }
+
+      function generateStylistOutfit(profile, occasion, variation = 0, wardrobe = []) {
+        const body = analyzeBodyProportions(profile);
+        const colours = analyzeColourPalette(profile.undertone);
+        const [c1, c2, c3, c4] = colours.suitableColours;
+        const style = profile.stylePreferences[0] || 'Minimalist';
+        const fit = profile.preferredFit;
+        const isWarm = profile.undertone === 'Warm Olive' || profile.undertone === 'Warm Golden';
+        const metal = isWarm ? 'brushed gold' : 'brushed steel';
+        const isStreet = profile.stylePreferences.includes('Contemporary Street');
+        const isClassic = profile.stylePreferences.includes('Classic Tailoring');
+
+        const matchCloset = (cat, col) => {
+          const sameCat = wardrobe.filter((w) => w.category === cat);
+          if (!sameCat.length) return null;
+          const kw = col.split(' ').pop().toLowerCase();
+          return (sameCat.find((w) => w.colourName.toLowerCase().includes(kw)) || sameCat[0]).name;
+        };
+
+        const addMatch = (o) => ({
+          ...o,
+          pieces: o.pieces.map((p) => ({ ...p, wardrobeMatch: matchCloset(p.category, p.colour) })),
+        });
+
+        const templates = {
+          Casual: [
+            addMatch({
+              id: 'cas-1', occasion: 'Casual', styleTag: style,
+              title: isStreet ? 'Boxy Overshirt & Wide Twill' : 'Monastic Weekend Ease',
+              subtitle: `${fit} ${style.toLowerCase()} proportions · breathable cotton & linen`,
+              pieces: [
+                { role: 'Outer Layer', category: 'Outerwear', item: isStreet ? 'Cropped Utility Overshirt' : 'Textured Linen-Cotton Overshirt', colour: c3.name, hex: c3.hex, fitNote: `${fit} shoulder (~${body.measurementsUsed.shoulderCm}cm) worn open` },
+                { role: 'Base Layer', category: 'Tops', item: '260gsm Supima Crewneck Tee', colour: c2.name, hex: c2.hex, fitNote: `Clean ${fit.toLowerCase()} chest ease` },
+                { role: 'Trousers', category: 'Trousers', item: 'Relaxed-Taper Cotton Twill Trousers', colour: c1.name, hex: c1.hex, fitNote: `Hemmed for ${body.measurementsUsed.inseamCm}cm inseam` },
+              ],
+              footwear: isWarm ? 'Chalk Calfskin Low Sneakers' : 'Bone Suede Court Trainers',
+              accessories: [`Minimalist ${metal} watch`, 'Tortoise acetate sunglasses'],
+              rationale: `Calibrated for your ${body.frameType} frame (CWR ${body.chestToWaistRatio}) and ${style} preference.`,
+              colourHarmonyNote: `Pairs ${c3.name} over ${c2.name} to flatter ${profile.undertone} skin.`,
+            }),
+            addMatch({
+              id: 'cas-2', occasion: 'Casual', styleTag: style,
+              title: 'Breathable Polo & Selvedge Uniform',
+              subtitle: `Understated ${fit.toLowerCase()} silhouette anchored by raw denim`,
+              pieces: [
+                { role: 'Top', category: 'Tops', item: isClassic ? 'Fine-Gauge Knit Polo' : 'Open Camp-Collar Linen Shirt', colour: c2.name, hex: c2.hex, fitNote: `${fit} ribcage drape` },
+                { role: 'Trousers', category: 'Trousers', item: 'Straight Raw Indigo Selvedge Denim', colour: '#232B38', hex: '#232B38', fitNote: `Balanced rise for ${body.verticalBalance.toLowerCase()}` },
+              ],
+              footwear: 'Tobacco Suede Loafers',
+              accessories: ['Full-grain leather belt', 'Canvas & leather tote'],
+              rationale: `Open-collar geometry softens your ${body.dropCm}cm drop while honoring your ${fit.toLowerCase()} preference.`,
+              colourHarmonyNote: `${c2.name} lifts light onto your complexion against deep indigo.`,
+            }),
+          ],
+          Office: [
+            addMatch({
+              id: 'off-1', occasion: 'Office', styleTag: style,
+              title: isClassic ? 'Half-Canvas Boardroom Tailoring' : 'Unstructured Studio Tailoring',
+              subtitle: `${fit} workplace precision · breathable high-twist textiles`,
+              pieces: [
+                { role: 'Jacket', category: 'Outerwear', item: isClassic ? 'Structured Hopsack Wool Blazer' : 'Unstructured Tropical-Wool Blazer', colour: c1.name, hex: c1.hex, fitNote: `Shoulder pitch ~${body.measurementsUsed.shoulderCm}cm` },
+                { role: 'Base Layer', category: 'Tops', item: isClassic ? 'Crisp Poplin Spread-Collar Shirt' : 'Fine Merino Knit Polo', colour: c2.name, hex: c2.hex, fitNote: 'Zero collar bulk beneath lapels' },
+                { role: 'Trousers', category: 'Trousers', item: 'Single-Pleat High-Twist Wool Trousers', colour: c4.name, hex: c4.hex, fitNote: `Minimal break over shoes` },
+              ],
+              footwear: isWarm ? 'Snuff Suede Penny Loafers' : 'Black Box-Calf Derby Shoes',
+              accessories: ['Slim leather folio', `34mm watch in ${metal}`],
+              rationale: `Built for ${body.verticalBalance.toLowerCase()} and ${style} taste—single pleats preserve comfort while keeping the waist sharp.`,
+              colourHarmonyNote: `Low-contrast pairing between ${c1.name} and ${c4.name} reads executive.`,
+            }),
+          ],
+          Date: [
+            addMatch({
+              id: 'dat-1', occasion: 'Date', styleTag: style,
+              title: 'Candlelit Tonal Depth',
+              subtitle: `Tactile evening layers in ${fit.toLowerCase()} proportions`,
+              pieces: [
+                { role: 'Outerwear', category: 'Outerwear', item: 'Unlined Suede Chore or Blouson Jacket', colour: c4.name, hex: c4.hex, fitNote: 'Hip-length cut preserves leg ratio' },
+                { role: 'Base', category: 'Tops', item: 'Silk-Cotton Fine Ribbed Crew or Mock Neck', colour: c1.name, hex: c1.hex, fitNote: `Follows ${body.measurementsUsed.chestCm}cm chest smoothly` },
+                { role: 'Trousers', category: 'Trousers', item: 'Tailored Gabardine Trousers', colour: '#1E1D1B', hex: '#1E1D1B', fitNote: 'Fluid evening drape' },
+              ],
+              footwear: 'Almond-Toe Calfskin Chelsea Boots',
+              accessories: [`Minimalist ${metal} signet ring`, 'Woody amber extrait'],
+              rationale: `Hip-length outerwear frames your ${body.frameType} upper body cleanly while lengthening the lower silhouette.`,
+              colourHarmonyNote: `Deep tonal layering anchors ${profile.undertone} skin in low evening light.`,
+            }),
+          ],
+          Party: [
+            addMatch({
+              id: 'par-1', occasion: 'Party', styleTag: style,
+              title: 'Noir Texture & Sheen',
+              subtitle: `Measured contrast tuned for ${style.toLowerCase()}`,
+              pieces: [
+                { role: 'Jacket', category: 'Outerwear', item: 'Relaxed Evening Shawl Jacket', colour: '#181817', hex: '#181817', fitNote: `${fit} drape` },
+                { role: 'Shirt', category: 'Tops', item: 'Fluid Viscose-Silk Open-Collar Shirt', colour: c4.name, hex: c4.hex, fitNote: 'Drapes cleanly' },
+                { role: 'Trousers', category: 'Trousers', item: 'Wide-Tapered Evening Wool Trousers', colour: '#181817', hex: '#181817', fitNote: 'Fluid movement' },
+              ],
+              footwear: 'Pointed-Almond Black Leather Boots',
+              accessories: [`Sleek ${metal} link bracelet`],
+              rationale: 'Monochrome elongation maximizes perceived stature while fluid shirting softens formal lines.',
+              colourHarmonyNote: `${c4.name} near the collar keeps dark tailoring flattering.`,
+            }),
+          ],
+          Wedding: [
+            addMatch({
+              id: 'wed-1', occasion: 'Wedding', styleTag: style,
+              title: 'Sculpted Ceremony Tailoring',
+              subtitle: `Ceremonial ${fit.toLowerCase()} tailoring with clean proportion discipline`,
+              pieces: [
+                { role: 'Suit Jacket', category: 'Outerwear', item: 'Half-Canvas Peak-Lapel Suit Jacket', colour: c4.name, hex: c4.hex, fitNote: `Defined chest for ${body.measurementsUsed.chestCm}cm` },
+                { role: 'Shirt', category: 'Tops', item: 'Two-Ply Egyptian Cotton Dress Shirt', colour: c2.name, hex: c2.hex, fitNote: 'Crisp French collar' },
+                { role: 'Suit Trousers', category: 'Trousers', item: 'High-Rise Side-Tab Suit Trousers', colour: c4.name, hex: c4.hex, fitNote: 'Beltless waist keeps line unbroken' },
+              ],
+              footwear: 'Wholecut Oxfords in Espresso or Black',
+              accessories: ['Silk grenadine tie', `Ultra-thin ${metal} dress watch`],
+              rationale: `High-rise side-tab trousers accentuate your ${body.chestToWaistRatio} Chest-to-Waist Ratio.`,
+              colourHarmonyNote: `${c2.name} replaces harsh optical white for warmer, natural photography.`,
+            }),
+          ],
+          Travel: [
+            addMatch({
+              id: 'trv-1', occasion: 'Travel', styleTag: style,
+              title: 'First-Class Modular Uniform',
+              subtitle: 'Crease-resistant stretch built for transit-to-dinner versatility',
+              pieces: [
+                { role: 'Outer Layer', category: 'Outerwear', item: 'Double-Faced Wool-Blend Overshirt', colour: c1.name, hex: c1.hex, fitNote: `${fit} layering room` },
+                { role: 'Base', category: 'Tops', item: 'Breathable Merino Travel Tee', colour: c2.name, hex: c2.hex, fitNote: 'Temperature regulating' },
+                { role: 'Trousers', category: 'Trousers', item: 'Drawcord-Inside Tailored Travel Trousers', colour: c3.name, hex: c3.hex, fitNote: 'Comfort waistband with sharp crease' },
+              ],
+              footwear: 'Slip-On Suede Travel Loafers',
+              accessories: ['Structured leather weekender tote', 'Passport folio'],
+              rationale: 'Every piece pairs back into your carry-on capsule seamlessly.',
+              colourHarmonyNote: 'Mid-tone neutrals resist creases and dust across flights.',
+            }),
+          ],
+        };
+        const list = templates[occasion] || templates.Office;
+        return list[variation % list.length];
+      }
+
+      function recommendBrandSize(brandName, category, profile, overrideMeas) {
+        const body = analyzeBodyProportions(profile);
+        const chestCm = overrideMeas?.chestCm ?? body.measurementsUsed.chestCm;
+        const waistCm = overrideMeas?.waistCm ?? body.measurementsUsed.waistCm;
+        const shoulderCm = overrideMeas?.shoulderCm ?? body.measurementsUsed.shoulderCm;
+        const inseamCm = overrideMeas?.inseamCm ?? body.measurementsUsed.inseamCm;
+
+        const bp = BRAND_GARMENT_PROFILES.find((b) => b.brand === brandName) || BRAND_GARMENT_PROFILES[0];
+        const basis = body.hasAnyEstimate && !overrideMeas
+          ? 'Estimated + Profile Measurements · Sample Brand Spec (Demo)'
+          : 'Entered Measurements · Sample Brand Spec (Demo)';
+
+        if (category === 'Trousers') {
+          const targetWaist = waistCm + (profile.preferredFit === 'Relaxed' ? 3 : 2);
+          let best = bp.trouserSpecs[0];
+          let minDiff = Infinity;
+          for (const s of bp.trouserSpecs) {
+            const d = Math.abs(s.garmentWaistCm - targetWaist);
+            if (d < minDiff) { minDiff = d; best = s; }
+          }
+          const ease = Number((best.garmentWaistCm - waistCm).toFixed(1));
+          const inseamDelta = Number((best.standardInseamCm - inseamCm).toFixed(1));
+          const hemNote = inseamDelta > 2 ? `+${inseamDelta}cm longer (simple hem recommended)` : inseamDelta < -2 ? `${Math.abs(inseamDelta)}cm shorter (cropped finish)` : `Matches ${inseamCm}cm inseam cleanly`;
+
+          return {
+            brand: bp.brand, category, recommendedSize: `${best.label}" (${best.letter})`,
+            fitVerdict: ease >= 3 ? 'Comfortable Waist Ease' : ease >= 1 ? 'True Tailored Waist' : 'Snug Waist Fit',
+            dataBasisLabel: basis,
+            breakdown: [
+              { label: 'Garment Waist Spec', value: `${best.garmentWaistCm} cm (+${ease} cm ease)` },
+              { label: 'Thigh Allowance', value: `+${best.thighEaseCm} cm` },
+              { label: 'Inseam Alignment', value: hemNote },
+            ],
+            explanation: `${bp.sizingNotes.Trousers} Size ${best.label}" measures ${best.garmentWaistCm}cm at the waist against your ${waistCm}cm waist (+${ease}cm ease). ${hemNote}.`,
+            bp,
+          };
+        }
+
+        const easeMap = { Slim: 5.5, Tailored: 8.5, Structured: 9.5, Relaxed: 13 };
+        const targetChest = chestCm + easeMap[profile.preferredFit] + (category === 'Outerwear' ? bp.outerwearEaseAdjustCm : 0);
+        let best = bp.topSpecs[0];
+        let minPen = Infinity;
+        for (const s of bp.topSpecs) {
+          const pen = Math.abs(s.garmentChestCm - targetChest) + Math.abs(s.garmentShoulderCm - shoulderCm) * 1.4 + (s.garmentChestCm < chestCm + 2 ? 25 : 0);
+          if (pen < minPen) { minPen = pen; best = s; }
+        }
+        const actualEase = Number((best.garmentChestCm - chestCm).toFixed(1));
+        const shoulderDelta = Number((best.garmentShoulderCm - shoulderCm).toFixed(1));
+        return {
+          brand: bp.brand, category, recommendedSize: best.size,
+          fitVerdict: actualEase < 6 ? 'Close / Fitted Chest' : actualEase > 13 ? 'Generous / Relaxed Drape' : `${profile.preferredFit} Match`,
+          dataBasisLabel: basis,
+          breakdown: [
+            { label: 'Garment Chest Spec', value: `${best.garmentChestCm} cm (+${actualEase} cm ease)` },
+            { label: 'Shoulder Seam Spec', value: `${best.garmentShoulderCm} cm (${shoulderDelta >= 0 ? '+' : ''}${shoulderDelta} cm)` },
+            { label: 'Back Length Spec', value: `${best.garmentLengthCm} cm` },
+          ],
+          explanation: `${bp.sizingNotes[category]} Size ${best.size} measures ${best.garmentChestCm}cm across chest (+${actualEase}cm ease) and ${best.garmentShoulderCm}cm shoulder width.`,
+          bp,
+        };
+      }
+
+      function getShoppingRecs(profile, wardrobe) {
+        const counts = wardrobe.reduce((acc, w) => { acc[w.category] = (acc[w.category] || 0) + 1; return acc; }, {});
+        return INDIA_SHOPPING_CATALOG.map((item) => {
+          let score = 50;
+          const reasons = [];
+          if (item.undertones.includes(profile.undertone)) { score += 16; reasons.push(`${item.colourName} complements ${profile.undertone} skin`); }
+          const st = item.styleTags.filter((t) => profile.stylePreferences.includes(t));
+          if (st.length) { score += Math.min(14, st.length * 7); reasons.push(`Aligns with ${st.join(' & ')}`); }
+          if (item.fit === profile.preferredFit) { score += 10; reasons.push(`Matches ${profile.preferredFit} fit`); }
+          if (item.budgetTier === profile.budget) { score += 8; reasons.push(`Within ${profile.budget} INR tier`); }
+          const pr = item.priorityTags.filter((p) => profile.shoppingPriorities.includes(p));
+          if (pr.length) { score += 6; reasons.push(`Supports "${pr[0]}"`); }
+
+          const inWardrobe = wardrobe.some((w) => w.sourceProductId === item.id || (w.name === item.name && w.brand === item.brand));
+          const cnt = counts[item.category] || 0;
+          let gapNote = `Balances your ${item.category.toLowerCase()} rotation`;
+          if (inWardrobe) { score -= 18; gapNote = 'Already in your Digital Wardrobe'; }
+          else if (cnt <= 1) { score += 8; gapNote = `Closet gap: only ${cnt} ${item.category.toLowerCase()} piece(s) owned`; }
+
+          const recSize = item.category === 'Footwear' ? 'UK 8 / EU 42 (Est.)' : item.category === 'Accessories' ? 'One Size' : recommendBrandSize(item.brand, item.category === 'Outerwear' ? 'Outerwear' : item.category === 'Trousers' ? 'Trousers' : 'Tops', profile).recommendedSize;
+          return { ...item, recommendedSize: recSize, alignmentScore: clamp(score, 40, 99), matchReasons: reasons.length ? reasons : ['Capsule versatility'], gapNote, inWardrobe };
+        }).sort((a, b) => Number(a.inWardrobe) - Number(b.inWardrobe) || b.alignmentScore - a.alignmentScore);
+      }
+
+      /* ---------------- IMAGE COMPONENT ---------------- */
+      const EditorialImage = ({ src, alt, className = '', fallbackLabel = 'FORME' }) => {
+        const [err, setErr] = useState(false);
+        if (err) {
+          return (
+            <div className={`flex flex-col items-center justify-center bg-beige border border-stone/60 text-taupe p-6 text-center ${className}`}>
+              <span className="font-serif text-xl tracking-editorial text-charcoal">FORME</span>
+              <span className="mt-1 text-[10px] uppercase tracking-widest">{fallbackLabel}</span>
+            </div>
+          );
+        }
+        return <img src={src} alt={alt} onError={() => setErr(true)} className={`object-cover ${className}`} />;
+      };
+
+      /* ---------------- APP ---------------- */
+      function App() {
+        const [view, setView] = useState(() => { try { return JSON.parse(localStorage.getItem('forme_rev_view')) || 'landing'; } catch { return 'landing'; } });
+        const [profile, setProfile] = useState(() => { try { return JSON.parse(localStorage.getItem('forme_rev_profile')) || DEFAULT_PROFILE; } catch { return DEFAULT_PROFILE; } });
+        const [wardrobe, setWardrobe] = useState(() => { try { return JSON.parse(localStorage.getItem('forme_rev_wardrobe')) || DEFAULT_WARDROBE; } catch { return DEFAULT_WARDROBE; } });
+        const [savedOutfits, setSavedOutfits] = useState(() => { try { return JSON.parse(localStorage.getItem('forme_rev_outfits')) || DEFAULT_SAVED_OUTFITS; } catch { return DEFAULT_SAVED_OUTFITS; } });
+        const [bookmarks, setBookmarks] = useState(() => { try { return JSON.parse(localStorage.getItem('forme_rev_bm')) || []; } catch { return []; } });
+        const [toast, setToast] = useState(null);
+        const [mobileMenu, setMobileMenu] = useState(false);
+
+        useEffect(() => { localStorage.setItem('forme_rev_view', JSON.stringify(view)); }, [view]);
+        useEffect(() => { localStorage.setItem('forme_rev_profile', JSON.stringify(profile)); }, [profile]);
+        useEffect(() => { localStorage.setItem('forme_rev_wardrobe', JSON.stringify(wardrobe)); }, [wardrobe]);
+        useEffect(() => { localStorage.setItem('forme_rev_outfits', JSON.stringify(savedOutfits)); }, [savedOutfits]);
+        useEffect(() => { localStorage.setItem('forme_rev_bm', JSON.stringify(bookmarks)); }, [bookmarks]);
+
+        const notify = (msg) => { setToast(msg); setTimeout(() => setToast(null), 2800); };
+        const navTo = (v) => { setView(v); setMobileMenu(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+
+        const resetDemo = () => {
+          setProfile(DEFAULT_PROFILE);
+          setWardrobe(DEFAULT_WARDROBE);
+          setSavedOutfits(DEFAULT_SAVED_OUTFITS);
+          setBookmarks([]);
+          setView('dashboard');
+          notify('Demo data restored to default profile.');
+        };
+
+        const deleteWardrobeItem = (id) => {
+          const nextW = wardrobe.filter((w) => w.id !== id);
+          let pruned = 0;
+          const nextO = savedOutfits
+            .map((o) => ({ ...o, itemIds: o.itemIds.filter((i) => i !== id) }))
+            .filter((o) => { if (o.itemIds.length < 2) { pruned++; return false; } return true; });
+          setWardrobe(nextW);
+          setSavedOutfits(nextO);
+          notify(pruned > 0 ? `Garment removed; ${pruned} incomplete outfit(s) cleaned up.` : 'Garment removed & saved outfits synced.');
+        };
+
+        const body = analyzeBodyProportions(profile);
+        const colours = analyzeColourPalette(profile.undertone);
+
+        if (view === 'landing') {
+          return (
+            <div className="min-h-screen bg-ivory text-charcoal">
+              <header className="max-w-7xl mx-auto px-6 sm:px-10 h-20 flex items-center justify-between border-b border-stone/60">
+                <span className="font-serif text-3xl tracking-editorial font-medium">FORME</span>
+                <div className="flex items-center gap-4">
+                  <button onClick={() => navTo('dashboard')} className="text-xs uppercase tracking-widest text-espresso hover:text-olive">Explore Demo</button>
+                  <button onClick={() => navTo('onboarding')} className="px-5 py-2.5 bg-charcoal text-ivory text-xs uppercase tracking-widest hover:bg-espresso">Get Started</button>
+                </div>
+              </header>
+              <section className="max-w-7xl mx-auto px-6 sm:px-10 py-14 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+                <div className="lg:col-span-6 space-y-7 animate-editorial">
+                  <div className="inline-flex items-center gap-3 text-[11px] uppercase tracking-widest text-olive font-medium">
+                    <span className="w-8 h-px bg-olive" /><span>Menswear Style & Fit Intelligence</span>
+                  </div>
+                  <h1 className="font-serif text-5xl sm:text-6xl lg:text-[66px] leading-[1.03]">Know Your Form.<br /><span className="italic text-olive">Define Your Style.</span></h1>
+                  <p className="text-base sm:text-lg text-espresso/80 leading-relaxed max-w-xl font-light">
+                    FORME decodes your body proportions, skin undertone, and personal aesthetic—turning guesswork into quiet precision across outfits, wardrobes, and measurement-based sizing.
+                  </p>
+                  <div className="flex flex-col sm:flex-row gap-4 pt-2">
+                    <button onClick={() => navTo('onboarding')} className="px-8 py-4 bg-charcoal text-ivory text-xs uppercase tracking-widest flex items-center justify-center gap-3 hover:bg-espresso"><span>Build Your Profile</span><Icons.ArrowRight /></button>
+                    <button onClick={() => navTo('dashboard')} className="px-8 py-4 border border-charcoal text-charcoal text-xs uppercase tracking-widest hover:bg-beige">Open Populated Demo</button>
+                  </div>
+                </div>
+                <div className="lg:col-span-6 grid grid-cols-12 gap-4 items-end">
+                  <div className="col-span-7"><EditorialImage src={EDITORIAL_IMAGES.hero} alt="Menswear tailoring" className="w-full h-[420px] sm:h-[490px] grayscale-[15%]" fallbackLabel="Quiet Tailoring" /></div>
+                  <div className="col-span-5 space-y-4">
+                    <EditorialImage src={EDITORIAL_IMAGES.minimalist} alt="Minimalist knitwear" className="w-full h-[240px] sm:h-[280px]" fallbackLabel="Proportion Study" />
+                    <div className="bg-beige p-5 border border-stone/60">
+                      <p className="text-[10px] uppercase tracking-widest text-taupe">India-First Prototype</p>
+                      <p className="font-serif text-lg mt-1">Tailored Trapezoid</p>
+                      <p className="text-xs text-espresso/75 mt-1">Warm Olive · INR Shopping & Sample Brand Specs</p>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          );
+        }
+
+        if (view === 'onboarding') {
+          return <OnboardingScreen initial={profile} onComplete={(p) => { setProfile(p); navTo('dashboard'); notify('Profile active across all modules.'); }} onCancel={() => navTo('dashboard')} />;
+        }
+
+        const navItems = [
+          { id: 'dashboard', label: 'Overview' },
+          { id: 'profile', label: 'Style Profile' },
+          { id: 'body', label: 'Body Intelligence' },
+          { id: 'colour', label: 'Colour Studio' },
+          { id: 'stylist', label: 'Personal Stylist' },
+          { id: 'wardrobe', label: 'Digital Wardrobe' },
+          { id: 'shopping', label: 'Shopping (INR)' },
+          { id: 'fit-engine', label: 'Fit Engine' },
+        ];
+
+        return (
+          <div className="min-h-screen bg-ivory text-charcoal flex flex-col">
+            {toast && <div className="fixed bottom-6 right-6 z-50 bg-charcoal text-ivory px-5 py-3 text-xs tracking-wider shadow-lg border border-stone/40 animate-editorial">{toast}</div>}
+
+            <header className="sticky top-0 z-40 bg-ivory/95 backdrop-blur border-b border-stone/70">
+              <div className="max-w-7xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <button onClick={() => navTo('landing')} className="font-serif text-2xl tracking-editorial">FORME</button>
+                  <span className="hidden lg:inline-block h-4 w-px bg-stone" />
+                  <span className="hidden lg:inline-block text-[11px] uppercase tracking-widest text-taupe">Style Intelligence</span>
+                </div>
+                <nav className="hidden xl:flex items-center gap-1">
+                  {navItems.map((it) => (
+                    <button key={it.id} onClick={() => navTo(it.id)} className={`px-3 py-1.5 text-xs transition-colors ${view === it.id ? 'bg-charcoal text-ivory' : 'text-espresso/75 hover:bg-beige'}`}>{it.label}</button>
+                  ))}
+                </nav>
+                <div className="flex items-center gap-3">
+                  <button onClick={() => navTo('onboarding')} className="hidden sm:inline-block px-3 py-1.5 text-[11px] uppercase tracking-wider border border-stone hover:border-charcoal">Edit Intake</button>
+                  <button onClick={resetDemo} className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] uppercase tracking-wider text-taupe hover:text-charcoal"><Icons.RotateCcw className="w-3.5 h-3.5" /> Reset Demo</button>
+                  <button onClick={() => setMobileMenu(!mobileMenu)} className="xl:hidden p-2 border border-stone">{mobileMenu ? <Icons.X /> : <Icons.Menu />}</button>
+                </div>
+              </div>
+              {mobileMenu && (
+                <div className="xl:hidden border-t border-stone bg-ivory px-4 py-3 space-y-1">
+                  {navItems.map((it) => <button key={it.id} onClick={() => navTo(it.id)} className={`block w-full text-left px-3 py-2 text-sm ${view === it.id ? 'bg-charcoal text-ivory' : 'hover:bg-beige'}`}>{it.label}</button>)}
+                  <button onClick={resetDemo} className="w-full py-2 mt-2 bg-beige text-xs uppercase tracking-wider">Reset Demo</button>
+                </div>
+              )}
+            </header>
+
+            <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-8 py-8 sm:py-10 animate-editorial">
+              {view === 'dashboard' && <DashboardScreen profile={profile} body={body} colours={colours} wardrobe={wardrobe} savedOutfits={savedOutfits} navTo={navTo} />}
+              {view === 'profile' && <ProfileScreen profile={profile} body={body} colours={colours} onSave={(p) => { setProfile(p); notify('Profile synchronized.'); }} />}
+              {view === 'body' && <BodyScreen profile={profile} onSave={(p) => { setProfile(p); notify('Measured values saved.'); }} />}
+              {view === 'colour' && <ColourScreen profile={profile} onSave={(p) => { setProfile(p); notify('Undertone updated.'); }} />}
+              {view === 'stylist' && <StylistScreen profile={profile} wardrobe={wardrobe} bookmarks={bookmarks} toggleBookmark={(id) => setBookmarks((b) => b.includes(id) ? b.filter((x) => x !== id) : [...b, id])} />}
+              {view === 'wardrobe' && <WardrobeScreen wardrobe={wardrobe} setWardrobe={setWardrobe} savedOutfits={savedOutfits} setSavedOutfits={setSavedOutfits} onDeleteItem={deleteWardrobeItem} onRestore={() => { setWardrobe(DEFAULT_WARDROBE); setSavedOutfits(DEFAULT_SAVED_OUTFITS); notify('Sample capsule restored.'); }} notify={notify} />}
+              {view === 'shopping' && <ShoppingScreen profile={profile} wardrobe={wardrobe} onAdd={(item) => { if (wardrobe.some((w)=>w.sourceProductId===item.id)) return; setWardrobe((w) => [{ id: `w-${Date.now()}`, sourceProductId: item.id, name: item.name, category: item.category, colourName: item.colourName, colourHex: item.colourHex, brand: item.brand, fit: item.fit }, ...w]); notify(`${item.name} added to Digital Wardrobe.`); }} />}
+              {view === 'fit-engine' && <FitEngineScreen profile={profile} body={body} />}
+            </main>
+          </div>
+        );
+      }
+
+      /* ---------------- ONBOARDING (FIXED SKIP + VALIDATION) ---------------- */
+      function OnboardingScreen({ initial, onComplete, onCancel }) {
+        const [step, setStep] = useState(1);
+        const [form, setForm] = useState(initial);
+        const [ageStr, setAgeStr] = useState(initial.age !== undefined ? String(initial.age) : '');
+        const [hStr, setHStr] = useState(String(initial.heightCm));
+        const [wStr, setWStr] = useState(String(initial.weightKg));
+        const [mStr, setMStr] = useState({
+          chestCm: initial.measurements.chestCm !== undefined ? String(initial.measurements.chestCm) : '',
+          waistCm: initial.measurements.waistCm !== undefined ? String(initial.measurements.waistCm) : '',
+          shoulderCm: initial.measurements.shoulderCm !== undefined ? String(initial.measurements.shoulderCm) : '',
+          inseamCm: initial.measurements.inseamCm !== undefined ? String(initial.measurements.inseamCm) : '',
+        });
+        const [errors, setErrors] = useState({});
+
+        const next = () => {
+          if (step === 1) {
+            const age = ageStr.trim() === '' ? undefined : Number(ageStr);
+            const heightCm = Number(hStr);
+            const weightKg = Number(wStr);
+            const e = validateCore({ name: form.name, age, heightCm, weightKg });
+            if (Object.keys(e).length) { setErrors(e); return; }
+            setForm({ ...form, name: form.name.trim(), age, heightCm, weightKg });
+            setErrors({}); setStep(2);
+          } else if (step === 2) {
+            const m = {
+              chestCm: mStr.chestCm.trim() === '' ? undefined : Number(mStr.chestCm),
+              waistCm: mStr.waistCm.trim() === '' ? undefined : Number(mStr.waistCm),
+              shoulderCm: mStr.shoulderCm.trim() === '' ? undefined : Number(mStr.shoulderCm),
+              inseamCm: mStr.inseamCm.trim() === '' ? undefined : Number(mStr.inseamCm),
+            };
+            const e = validateMeas(m, form.heightCm);
+            if (Object.keys(e).length) { setErrors(e); return; }
+            setForm({ ...form, measurements: m });
+            setErrors({}); setStep(3);
+          } else if (step === 3) {
+            setErrors({}); setStep(4);
+          }
+        };
+
+        const skipOptional = () => {
+          setErrors({});
+          if (step === 1) {
+            setAgeStr('');
+            const heightCm = Number(hStr); const weightKg = Number(wStr);
+            const e = validateCore({ name: form.name, age: undefined, heightCm, weightKg });
+            if (Object.keys(e).length) { setErrors(e); return; }
+            setForm({ ...form, name: form.name.trim(), age: undefined, heightCm, weightKg });
+            setStep(2);
+          } else if (step === 2) {
+            setMStr({ chestCm: '', waistCm: '', shoulderCm: '', inseamCm: '' });
+            setForm({ ...form, measurements: {} });
+            setStep(3);
+          } else if (step === 4) {
+            onComplete({ ...form, shoppingPriorities: [], onboardingCompleted: true });
+          }
+        };
+
+        return (
+          <div className="min-h-screen bg-ivory py-10 px-4 sm:px-8">
+            <div className="max-w-3xl mx-auto">
+              <div className="flex items-center justify-between pb-6 border-b border-stone">
+                <span className="font-serif text-2xl tracking-editorial">FORME</span>
+                <button onClick={onCancel} className="text-xs uppercase tracking-widest text-taupe hover:text-charcoal">Exit to Dashboard</button>
+              </div>
+              <div className="py-6">
+                <p className="text-[11px] uppercase tracking-widest text-olive">Client Consultation · Step {step} of 4</p>
+                <h1 className="font-serif text-3xl sm:text-4xl mt-1">
+                  {step === 1 && 'Core Identity & Stature'}
+                  {step === 2 && 'Measurements & Complexion'}
+                  {step === 3 && 'Silhouette & Style Archetype'}
+                  {step === 4 && 'Budget (INR) & Shopping Focus'}
+                </h1>
+              </div>
+
+              <div className="bg-white/80 border border-stone p-6 sm:p-8 space-y-6">
+                {step === 1 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    <div className="sm:col-span-2">
+                      <label className="text-xs uppercase text-taupe block mb-1">Full Name *</label>
+                      <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full px-4 py-2.5 bg-ivory border border-stone text-sm" />
+                      {errors.name && <p className="text-xs text-[#8F4D37] mt-1">{errors.name}</p>}
+                    </div>
+                    <div>
+                      <label className="text-xs uppercase text-taupe block mb-1">Age (Optional)</label>
+                      <input type="number" placeholder="Optional" value={ageStr} onChange={(e) => setAgeStr(e.target.value)} className="w-full px-4 py-2.5 bg-ivory border border-stone text-sm" />
+                      {errors.age && <p className="text-xs text-[#8F4D37] mt-1">{errors.age}</p>}
+                    </div>
+                    <div>
+                      <label className="text-xs uppercase text-taupe block mb-1">Usual Top Size *</label>
+                      <select value={form.usualSize} onChange={(e) => setForm({ ...form, usualSize: e.target.value })} className="w-full px-4 py-2.5 bg-ivory border border-stone text-sm">
+                        {['XS','S','M','L','XL','XXL'].map((s) => <option key={s} value={s}>Size {s}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-xs uppercase text-taupe block mb-1">Height (cm) *</label>
+                      <input type="number" value={hStr} onChange={(e) => setHStr(e.target.value)} className="w-full px-4 py-2.5 bg-ivory border border-stone text-sm" />
+                      {errors.heightCm && <p className="text-xs text-[#8F4D37] mt-1">{errors.heightCm}</p>}
+                    </div>
+                    <div>
+                      <label className="text-xs uppercase text-taupe block mb-1">Weight (kg) *</label>
+                      <input type="number" value={wStr} onChange={(e) => setWStr(e.target.value)} className="w-full px-4 py-2.5 bg-ivory border border-stone text-sm" />
+                      {errors.weightKg && <p className="text-xs text-[#8F4D37] mt-1">{errors.weightKg}</p>}
+                    </div>
+                  </div>
+                )}
+
+                {step === 2 && (
+                  <div className="space-y-6">
+                    <div>
+                      <div className="flex justify-between items-center mb-2">
+                        <label className="text-xs uppercase text-taupe">Optional Measurements (cm) — blank uses anthropometric estimate</label>
+                        <button type="button" onClick={() => setMStr({ chestCm: '', waistCm: '', shoulderCm: '', inseamCm: '' })} className="text-xs underline text-olive">Clear All</button>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        {[['chestCm','Chest'],['waistCm','Waist'],['shoulderCm','Shoulder'],['inseamCm','Inseam']].map(([k, lbl]) => (
+                          <div key={k}>
+                            <label className="text-[11px] text-taupe">{lbl}</label>
+                            <input type="number" placeholder="Optional" value={mStr[k]} onChange={(e) => setMStr({ ...mStr, [k]: e.target.value })} className="w-full px-3 py-2 bg-ivory border border-stone text-sm" />
+                            {errors[k] && <p className="text-[11px] text-[#8F4D37] mt-1">{errors[k]}</p>}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-xs uppercase text-taupe block mb-2">Self-Selected Undertone (Manual Guide)</label>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                        {['Warm Olive','Warm Golden','Neutral Balanced','Cool Fair','Deep Rich'].map((u) => (
+                          <button type="button" key={u} onClick={() => setForm({ ...form, undertone: u })} className={`p-3 border text-left text-xs ${form.undertone === u ? 'bg-charcoal text-ivory border-charcoal' : 'bg-ivory border-stone'}`}>{u}</button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {step === 3 && (
+                  <div className="space-y-6">
+                    <div>
+                      <label className="text-xs uppercase text-taupe block mb-2">Preferred Fit</label>
+                      <div className="grid grid-cols-2 gap-3">
+                        {['Tailored','Slim','Relaxed','Structured'].map((f) => (
+                          <button type="button" key={f} onClick={() => setForm({ ...form, preferredFit: f })} className={`p-4 border text-left font-serif text-xl ${form.preferredFit === f ? 'bg-charcoal text-ivory border-charcoal' : 'bg-ivory border-stone'}`}>{f}</button>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-xs uppercase text-taupe block mb-2">Style Archetypes</label>
+                      <div className="flex flex-wrap gap-2">
+                        {['Quiet Luxury','Minimalist','Smart Casual','Classic Tailoring','Contemporary Street'].map((s) => {
+                          const act = form.stylePreferences.includes(s);
+                          return (
+                            <button type="button" key={s} onClick={() => {
+                              const n = act ? form.stylePreferences.filter((x)=>x!==s) : [...form.stylePreferences, s];
+                              setForm({ ...form, stylePreferences: n.length ? n : [s] });
+                            }} className={`px-4 py-2 text-xs border ${act ? 'bg-olive text-ivory border-olive' : 'bg-ivory border-stone'}`}>{s}</button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {step === 4 && (
+                  <div className="space-y-6">
+                    <div>
+                      <label className="text-xs uppercase text-taupe block mb-2">Budget Tier (India · INR)</label>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        {[['Accessible','₹1.5k – ₹7k'],['Mid-Luxury','₹7k – ₹25k'],['Designer','₹25k+']].map(([b, r]) => (
+                          <button type="button" key={b} onClick={() => setForm({ ...form, budget: b })} className={`p-4 border text-left ${form.budget === b ? 'bg-beige border-charcoal' : 'bg-ivory border-stone'}`}>
+                            <p className="font-serif text-xl">{b}</p><p className="text-xs text-taupe mt-1">{r} / piece</p>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-xs uppercase text-taupe block mb-2">Shopping Priorities (Optional)</label>
+                      <div className="flex flex-wrap gap-2">
+                        {['Versatile Capsule Pieces','Breathable Indian-Weather Fabrics','Precise Fit','Office-to-Evening Wear','Seasonal Layering'].map((p) => {
+                          const act = form.shoppingPriorities.includes(p);
+                          return (
+                            <button type="button" key={p} onClick={() => setForm({ ...form, shoppingPriorities: act ? form.shoppingPriorities.filter((x)=>x!==p) : [...form.shoppingPriorities, p] })} className={`px-3 py-1.5 text-xs border ${act ? 'bg-charcoal text-ivory border-charcoal' : 'bg-ivory border-stone'}`}>{p}</button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="pt-5 border-t border-stone flex justify-between items-center">
+                  {step > 1 ? <button onClick={() => { setErrors({}); setStep(step - 1); }} className="text-xs uppercase tracking-widest flex items-center gap-1"><Icons.ArrowLeft /> Back</button> : <span className="text-xs text-taupe">* Required</span>}
+                  <div className="flex gap-3">
+                    {(step === 1 || step === 2 || step === 4) && <button onClick={skipOptional} className="text-xs uppercase tracking-wider text-taupe hover:text-charcoal">Skip Optional</button>}
+                    {step < 4 ? <button onClick={next} className="px-6 py-2.5 bg-charcoal text-ivory text-xs uppercase tracking-widest">Continue</button> : <button onClick={() => onComplete({ ...form, onboardingCompleted: true })} className="px-7 py-3 bg-olive text-ivory text-xs uppercase tracking-widest">Save & Launch</button>}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      /* ---------------- DASHBOARD ---------------- */
+      function DashboardScreen({ profile, body, colours, wardrobe, savedOutfits, navTo }) {
+        const daily = generateStylistOutfit(profile, 'Office', 0, wardrobe);
+        const mods = [
+          { id: 'body', title: 'Body Intelligence', metric: body.frameType, desc: 'Valid proportion ratios & silhouette rules.' },
+          { id: 'colour', title: 'Colour Intelligence', metric: colours.undertone, desc: 'Deterministic seasonal swatches & metals.' },
+          { id: 'stylist', title: 'Personal Stylist', metric: 'Rule-Based', desc: 'Profile-matched looks for 6 occasions.' },
+          { id: 'wardrobe', title: 'Digital Wardrobe', metric: `${wardrobe.length} Pieces`, desc: 'Garments & auto-synced outfit combinations.' },
+          { id: 'shopping', title: 'Shopping Intelligence', metric: `${profile.budget} (INR)`, desc: 'India-first capsule gaps & indicative pricing.' },
+          { id: 'fit-engine', title: 'Universal Fit Engine', metric: 'Spec-Based', desc: 'Measurement-based sizing across brands.' },
+        ];
+        return (
+          <div className="space-y-9">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-6 border-b border-stone">
+              <div>
+                <p className="text-[11px] uppercase tracking-widest text-olive">Personal Style Atelier</p>
+                <h1 className="font-serif text-4xl sm:text-5xl mt-1">Good morning, {profile.name.split(' ')[0]}.</h1>
+                <p className="text-sm text-espresso/75 mt-1">Calibrated for <strong>{body.frameType}</strong> (CWR {body.chestToWaistRatio}) · <strong>{profile.undertone}</strong> · <strong>{profile.preferredFit}</strong>.</p>
+              </div>
+              <div className="flex gap-3">
+                <button onClick={() => navTo('profile')} className="px-4 py-2 border border-charcoal text-xs uppercase tracking-widest">Style Profile</button>
+                <button onClick={() => navTo('stylist')} className="px-5 py-2 bg-charcoal text-ivory text-xs uppercase tracking-widest">Personal Stylist</button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <div className="lg:col-span-5 bg-white/80 border border-stone p-6 space-y-4">
+                <div className="flex justify-between items-center">
+                  <span className="text-[10px] uppercase tracking-widest text-olive">Recommended Look · Office</span>
+                  <button onClick={() => navTo('stylist')} className="text-xs text-taupe hover:text-charcoal flex items-center gap-1">All Occasions <Icons.ArrowUpRight className="w-3.5 h-3.5" /></button>
+                </div>
+                <h2 className="font-serif text-2xl">{daily.title}</h2>
+                <div className="space-y-2">
+                  {daily.pieces.map((p) => (
+                    <div key={p.role} className="flex justify-between items-center py-2 border-b border-stone/50 text-xs">
+                      <div className="flex items-center gap-2.5"><span className="w-4 h-4 rounded-full border border-stone" style={{ backgroundColor: p.hex }} /><div><span className="font-medium block">{p.item}</span>{p.wardrobeMatch && <span className="text-[10px] text-olive">Closet: {p.wardrobeMatch}</span>}</div></div>
+                      <span className="text-taupe">{p.colour}</span>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-xs text-espresso/80">{daily.rationale}</p>
+              </div>
+
+              <div className="lg:col-span-4 bg-beige/65 border border-stone p-6 flex flex-col justify-between">
+                <div>
+                  <span className="text-[10px] uppercase tracking-widest text-taupe">Signature Palette</span>
+                  <h3 className="font-serif text-2xl mt-1">{colours.undertone}</h3>
+                  <div className="grid grid-cols-3 gap-2.5 mt-4">{colours.suitableColours.map((s) => <div key={s.name}><div className="h-12 border border-stone" style={{ backgroundColor: s.hex }} /><p className="text-[10px] mt-1 font-medium">{s.name}</p></div>)}</div>
+                </div>
+                <p className="text-xs text-espresso/75 mt-4 pt-3 border-t border-stone">Metals: {colours.metalRecommendation}</p>
+              </div>
+
+              <div className="lg:col-span-3 bg-charcoal text-ivory p-6 flex flex-col justify-between">
+                <div>
+                  <span className="text-[10px] uppercase tracking-widest text-stone">Digital Wardrobe</span>
+                  <div className="mt-3 flex items-baseline gap-2"><span className="font-serif text-5xl">{wardrobe.length}</span><span className="text-xs text-stone">Pieces</span></div>
+                  <p className="text-xs text-stone mt-4">{savedOutfits.length} Saved Combinations</p>
+                </div>
+                <button onClick={() => navTo('wardrobe')} className="mt-6 w-full py-2.5 border border-ivory/30 text-xs uppercase tracking-widest hover:bg-ivory hover:text-charcoal">Open Closet</button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {mods.map((m) => (
+                <button key={m.id} onClick={() => navTo(m.id)} className="text-left bg-white/75 border border-stone p-6 hover:border-charcoal transition-all group">
+                  <div className="flex justify-between items-center mb-3"><span className="text-[11px] uppercase tracking-wider text-olive font-medium">{m.metric}</span><Icons.ArrowUpRight className="w-4 h-4 text-taupe group-hover:text-charcoal" /></div>
+                  <h3 className="font-serif text-2xl">{m.title}</h3>
+                  <p className="text-xs text-espresso/75 mt-1.5">{m.desc}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      }
+
+      /* ---------------- PROFILE SCREEN ---------------- */
+      function ProfileScreen({ profile, body, colours, onSave }) {
+        const [edit, setEdit] = useState(false);
+        const [d, setD] = useState(profile);
+        const [ageS, setAgeS] = useState(profile.age !== undefined ? String(profile.age) : '');
+        const [hS, setHS] = useState(String(profile.heightCm));
+        const [wS, setWS] = useState(String(profile.weightKg));
+        const [mS, setMS] = useState({
+          chestCm: profile.measurements.chestCm !== undefined ? String(profile.measurements.chestCm) : '',
+          waistCm: profile.measurements.waistCm !== undefined ? String(profile.measurements.waistCm) : '',
+          shoulderCm: profile.measurements.shoulderCm !== undefined ? String(profile.measurements.shoulderCm) : '',
+          inseamCm: profile.measurements.inseamCm !== undefined ? String(profile.measurements.inseamCm) : '',
+        });
+        const [err, setErr] = useState({});
+
+        useEffect(() => {
+          if (!edit) {
+            setD(profile);
+            setAgeS(profile.age !== undefined ? String(profile.age) : '');
+            setHS(String(profile.heightCm));
+            setWS(String(profile.weightKg));
+            setMS({
+              chestCm: profile.measurements.chestCm !== undefined ? String(profile.measurements.chestCm) : '',
+              waistCm: profile.measurements.waistCm !== undefined ? String(profile.measurements.waistCm) : '',
+              shoulderCm: profile.measurements.shoulderCm !== undefined ? String(profile.measurements.shoulderCm) : '',
+              inseamCm: profile.measurements.inseamCm !== undefined ? String(profile.measurements.inseamCm) : '',
+            });
+          }
+        }, [profile, edit]);
+
+        const save = () => {
+          const age = ageS.trim() === '' ? undefined : Number(ageS);
+          const heightCm = Number(hS); const weightKg = Number(wS);
+          const measurements = {
+            chestCm: mS.chestCm.trim() === '' ? undefined : Number(mS.chestCm),
+            waistCm: mS.waistCm.trim() === '' ? undefined : Number(mS.waistCm),
+            shoulderCm: mS.shoulderCm.trim() === '' ? undefined : Number(mS.shoulderCm),
+            inseamCm: mS.inseamCm.trim() === '' ? undefined : Number(mS.inseamCm),
+          };
+          const e = { ...validateCore({ name: d.name, age, heightCm, weightKg }), ...validateMeas(measurements, heightCm) };
+          if (Object.keys(e).length) { setErr(e); return; }
+          setErr({});
+          onSave({ ...d, name: d.name.trim(), age, heightCm, weightKg, measurements });
+          setEdit(false);
+        };
+
+        const tag = (src) => <span className={`ml-1.5 px-1.5 py-0.5 text-[9px] uppercase border ${src === 'measured' ? 'bg-olive/10 text-olive border-olive/30' : 'bg-beige text-taupe border-stone'}`}>{src}</span>;
+
+        return (
+          <div className="space-y-6">
+            <div className="flex justify-between items-end pb-5 border-b border-stone">
+              <div><p className="text-[11px] uppercase tracking-widest text-olive">Shared Record</p><h1 className="font-serif text-4xl mt-1">Personal Style Profile</h1></div>
+              {!edit ? <button onClick={() => setEdit(true)} className="px-4 py-2 border border-charcoal text-xs uppercase tracking-widest flex items-center gap-1.5"><Icons.Edit3 className="w-3.5 h-3.5" /> Edit</button> : <div className="flex gap-2"><button onClick={() => { setEdit(false); setErr({}); }} className="px-4 py-2 border border-stone text-xs">Cancel</button><button onClick={save} className="px-5 py-2 bg-charcoal text-ivory text-xs uppercase tracking-widest">Save</button></div>}
+            </div>
+            {edit ? (
+              <div className="bg-white/80 border border-stone p-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div><label className="text-[11px] uppercase text-taupe">Name *</label><input value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} className="w-full px-3 py-2 bg-ivory border border-stone text-sm" />{err.name && <p className="text-[11px] text-[#8F4D37]">{err.name}</p>}</div>
+                <div><label className="text-[11px] uppercase text-taupe">Age (Optional)</label><input type="number" value={ageS} onChange={(e) => setAgeS(e.target.value)} className="w-full px-3 py-2 bg-ivory border border-stone text-sm" />{err.age && <p className="text-[11px] text-[#8F4D37]">{err.age}</p>}</div>
+                <div><label className="text-[11px] uppercase text-taupe">Height (cm) *</label><input type="number" value={hS} onChange={(e) => setHS(e.target.value)} className="w-full px-3 py-2 bg-ivory border border-stone text-sm" />{err.heightCm && <p className="text-[11px] text-[#8F4D37]">{err.heightCm}</p>}</div>
+                <div><label className="text-[11px] uppercase text-taupe">Weight (kg) *</label><input type="number" value={wS} onChange={(e) => setWS(e.target.value)} className="w-full px-3 py-2 bg-ivory border border-stone text-sm" />{err.weightKg && <p className="text-[11px] text-[#8F4D37]">{err.weightKg}</p>}</div>
+                <div><label className="text-[11px] uppercase text-taupe">Chest (cm, Opt)</label><input type="number" placeholder="Blank = estimate" value={mS.chestCm} onChange={(e) => setMS({ ...mS, chestCm: e.target.value })} className="w-full px-3 py-2 bg-ivory border border-stone text-sm" />{err.chestCm && <p className="text-[11px] text-[#8F4D37]">{err.chestCm}</p>}</div>
+                <div><label className="text-[11px] uppercase text-taupe">Waist (cm, Opt)</label><input type="number" placeholder="Blank = estimate" value={mS.waistCm} onChange={(e) => setMS({ ...mS, waistCm: e.target.value })} className="w-full px-3 py-2 bg-ivory border border-stone text-sm" />{err.waistCm && <p className="text-[11px] text-[#8F4D37]">{err.waistCm}</p>}</div>
+                <div><label className="text-[11px] uppercase text-taupe">Shoulder (cm, Opt)</label><input type="number" placeholder="Blank = estimate" value={mS.shoulderCm} onChange={(e) => setMS({ ...mS, shoulderCm: e.target.value })} className="w-full px-3 py-2 bg-ivory border border-stone text-sm" />{err.shoulderCm && <p className="text-[11px] text-[#8F4D37]">{err.shoulderCm}</p>}</div>
+                <div><label className="text-[11px] uppercase text-taupe">Inseam (cm, Opt)</label><input type="number" placeholder="Blank = estimate" value={mS.inseamCm} onChange={(e) => setMS({ ...mS, inseamCm: e.target.value })} className="w-full px-3 py-2 bg-ivory border border-stone text-sm" />{err.inseamCm && <p className="text-[11px] text-[#8F4D37]">{err.inseamCm}</p>}</div>
+                <div><label className="text-[11px] uppercase text-taupe">Undertone</label><select value={d.undertone} onChange={(e) => setD({ ...d, undertone: e.target.value })} className="w-full px-3 py-2 bg-ivory border border-stone text-sm">{['Warm Olive','Warm Golden','Neutral Balanced','Cool Fair','Deep Rich'].map((u)=><option key={u}>{u}</option>)}</select></div>
+                <div><label className="text-[11px] uppercase text-taupe">Fit</label><select value={d.preferredFit} onChange={(e) => setD({ ...d, preferredFit: e.target.value })} className="w-full px-3 py-2 bg-ivory border border-stone text-sm">{['Tailored','Slim','Relaxed','Structured'].map((f)=><option key={f}>{f}</option>)}</select></div>
+                <div><label className="text-[11px] uppercase text-taupe">Budget (INR)</label><select value={d.budget} onChange={(e) => setD({ ...d, budget: e.target.value })} className="w-full px-3 py-2 bg-ivory border border-stone text-sm">{['Accessible','Mid-Luxury','Designer'].map((b)=><option key={b}>{b}</option>)}</select></div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="bg-white/80 border border-stone p-6 space-y-2 text-xs">
+                  <p className="text-[10px] uppercase tracking-widest text-taupe">Physical Blueprint</p>
+                  <h2 className="font-serif text-3xl">{profile.name}</h2>
+                  <p className="text-olive">{profile.age !== undefined ? `${profile.age} yrs · ` : ''}{profile.heightCm} cm · {profile.weightKg} kg · {body.frameType}</p>
+                  <div className="pt-2 space-y-1.5">
+                    <div className="flex justify-between"><span>Chest</span><span>{body.measurementsUsed.chestCm} cm {tag(body.measurementSources.chest)}</span></div>
+                    <div className="flex justify-between"><span>Waist</span><span>{body.measurementsUsed.waistCm} cm {tag(body.measurementSources.waist)}</span></div>
+                    <div className="flex justify-between"><span>Shoulder</span><span>{body.measurementsUsed.shoulderCm} cm {tag(body.measurementSources.shoulder)}</span></div>
+                    <div className="flex justify-between"><span>Inseam</span><span>{body.measurementsUsed.inseamCm} cm {tag(body.measurementSources.inseam)}</span></div>
+                  </div>
+                </div>
+                <div className="bg-beige/60 border border-stone p-6 space-y-3 text-xs">
+                  <p className="text-[10px] uppercase tracking-widest text-taupe">Style & Fit</p>
+                  <h3 className="font-serif text-2xl">{profile.preferredFit} Silhouette</h3>
+                  <div className="flex flex-wrap gap-1.5">{profile.stylePreferences.map((s)=><span key={s} className="px-2.5 py-1 bg-ivory border border-stone">{s}</span>)}</div>
+                  <p className="pt-1">Budget Tier: <strong>{profile.budget} (INR)</strong></p>
+                </div>
+                <div className="bg-white/80 border border-stone p-6 space-y-3 text-xs">
+                  <p className="text-[10px] uppercase tracking-widest text-taupe">Palette</p>
+                  <h3 className="font-serif text-2xl">{colours.undertone}</h3>
+                  <div className="grid grid-cols-6 gap-1.5">{colours.suitableColours.map((c)=><div key={c.name} className="h-10 border border-stone" style={{backgroundColor:c.hex}} title={c.name} />)}</div>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      /* ---------------- BODY INTELLIGENCE ---------------- */
+      function BodyScreen({ profile, onSave }) {
+        const init = analyzeBodyProportions(profile);
+        const [chest, setChest] = useState(init.measurementsUsed.chestCm);
+        const [waist, setWaist] = useState(init.measurementsUsed.waistCm);
+        const [shoulder, setShoulder] = useState(init.measurementsUsed.shoulderCm);
+        const [inseam, setInseam] = useState(init.measurementsUsed.inseamCm);
+
+        useEffect(() => {
+          const f = analyzeBodyProportions(profile);
+          setChest(f.measurementsUsed.chestCm); setWaist(f.measurementsUsed.waistCm);
+          setShoulder(f.measurementsUsed.shoulderCm); setInseam(f.measurementsUsed.inseamCm);
+        }, [profile]);
+
+        const sim = analyzeBodyProportions({ ...profile, measurements: { chestCm: chest, waistCm: waist, shoulderCm: shoulder, inseamCm: inseam } });
+        const modified = chest !== init.measurementsUsed.chestCm || waist !== init.measurementsUsed.waistCm || shoulder !== init.measurementsUsed.shoulderCm || inseam !== init.measurementsUsed.inseamCm;
+        const badge = (src) => <span className={`px-1.5 py-0.5 text-[9px] uppercase border ${src === 'measured' ? 'bg-olive/10 text-olive border-olive/30' : 'bg-beige text-taupe border-stone'}`}>{src}</span>;
+
+        return (
+          <div className="space-y-8">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-stone">
+              <div><p className="text-[11px] uppercase tracking-widest text-olive">Module 01 · Anthropometric Proportion Model</p><h1 className="font-serif text-4xl mt-1">Body Intelligence</h1></div>
+              <div className="px-3.5 py-2 bg-beige border border-stone text-[11px] flex items-center gap-2"><Icons.Info className="w-4 h-4 text-olive" /> Simulated proportion formula (no camera or AI scanning)</div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-5">
+              <div className="bg-charcoal text-ivory p-6"><p className="text-[10px] uppercase text-stone">Frame</p><p className="font-serif text-3xl mt-1">{sim.frameType}</p><p className="text-xs text-stone mt-1">Drop: {sim.dropCm} cm</p></div>
+              <div className="bg-white/80 border border-stone p-6"><p className="text-[10px] uppercase text-taupe">Chest-to-Waist Ratio</p><p className="font-serif text-3xl mt-1">{sim.chestToWaistRatio}</p><p className="text-xs text-taupe mt-1">Ref: 1.15 – 1.28</p></div>
+              <div className="bg-white/80 border border-stone p-6"><p className="text-[10px] uppercase text-taupe">Vertical Balance</p><p className="font-serif text-2xl mt-1">{sim.verticalBalance}</p><p className="text-xs text-taupe mt-1">Inseam/Height: {sim.inseamToHeightRatio}</p></div>
+              <div className="bg-beige/70 border border-stone p-6"><p className="text-[10px] uppercase text-taupe">Data Basis</p><p className="font-serif text-2xl mt-1">{modified ? 'Sandbox Preview' : init.hasAnyEstimate ? 'Mixed / Estimated' : 'All Measured'}</p><p className="text-xs text-taupe mt-1">Shoulder/Height: {sim.shoulderToHeightRatio}</p></div>
+            </div>
+
+            <div className="bg-white/80 border border-stone p-6 space-y-5">
+              <div className="flex flex-wrap justify-between items-center gap-3">
+                <h2 className="font-serif text-2xl">Live Proportion Calibrator</h2>
+                {modified && <button onClick={() => onSave({ ...profile, measurements: { chestCm: chest, waistCm: waist, shoulderCm: shoulder, inseamCm: inseam } })} className="px-4 py-2 bg-charcoal text-ivory text-xs uppercase tracking-widest">Save as Measured Profile</button>}
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div><div className="flex justify-between text-xs mb-1"><span>Chest {!modified && badge(init.measurementSources.chest)}</span><span>{chest} cm</span></div><input type="range" min="78" max="135" value={chest} onChange={(e)=>setChest(Number(e.target.value))} className="w-full accent-[#5D6658]" /></div>
+                <div><div className="flex justify-between text-xs mb-1"><span>Waist {!modified && badge(init.measurementSources.waist)}</span><span>{waist} cm</span></div><input type="range" min="64" max="125" value={waist} onChange={(e)=>setWaist(Number(e.target.value))} className="w-full accent-[#5D6658]" /></div>
+                <div><div className="flex justify-between text-xs mb-1"><span>Shoulder {!modified && badge(init.measurementSources.shoulder)}</span><span>{shoulder} cm</span></div><input type="range" min="38" max="58" value={shoulder} onChange={(e)=>setShoulder(Number(e.target.value))} className="w-full accent-[#5D6658]" /></div>
+                <div><div className="flex justify-between text-xs mb-1"><span>Inseam {!modified && badge(init.measurementSources.inseam)}</span><span>{inseam} cm</span></div><input type="range" min="65" max="98" value={inseam} onChange={(e)=>setInseam(Number(e.target.value))} className="w-full accent-[#5D6658]" /></div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              {[['Shirts', sim.silhouetteGuidance.shirts],['Trousers', sim.silhouetteGuidance.trousers],['Jackets', sim.silhouetteGuidance.jackets]].map(([t, b]) => (
+                <div key={t} className="bg-beige/55 border border-stone p-6"><h3 className="font-serif text-2xl mb-2">{t}</h3><p className="text-sm text-espresso/85 leading-relaxed">{b}</p></div>
+              ))}
+            </div>
+          </div>
+        );
+      }
+
+      /* ---------------- COLOUR INTELLIGENCE ---------------- */
+      function ColourScreen({ profile, onSave }) {
+        const res = analyzeColourPalette(profile.undertone);
+        return (
+          <div className="space-y-8">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-stone">
+              <div><p className="text-[11px] uppercase tracking-widest text-olive">Module 02 · Chromatic Studio</p><h1 className="font-serif text-4xl mt-1">Colour Intelligence</h1></div>
+              <div className="px-3.5 py-2 bg-beige border border-stone text-xs flex items-center gap-2"><Icons.Info className="w-4 h-4 text-olive" /> Manual Undertone Selection · Deterministic Palette</div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {['Warm Olive','Warm Golden','Neutral Balanced','Cool Fair','Deep Rich'].map((u) => (
+                <button key={u} onClick={() => onSave({ ...profile, undertone: u })} className={`px-4 py-2 text-xs border ${profile.undertone === u ? 'bg-charcoal text-ivory border-charcoal' : 'bg-ivory border-stone'}`}>{u}</button>
+              ))}
+            </div>
+            <div className="bg-charcoal text-ivory p-7 space-y-2"><h2 className="font-serif text-3xl">{res.seasonName}</h2><p className="text-sm text-stone max-w-2xl">{res.summary}</p><p className="text-xs text-ivory/80 pt-2">Metals: {res.metalRecommendation}</p></div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {res.suitableColours.map((c) => <div key={c.name} className="bg-white/80 border border-stone"><div className="h-24 border-b border-stone/60" style={{ backgroundColor: c.hex }} /><div className="p-4"><div className="flex justify-between"><h4 className="font-serif text-xl">{c.name}</h4><span className="text-[11px] font-mono text-taupe">{c.hex}</span></div><p className="text-xs text-espresso/75 mt-1">{c.note}</p></div></div>)}
+            </div>
+            <div className="bg-beige/40 border border-stone p-6">
+              <h3 className="font-serif text-2xl mb-4">Use With Restraint</h3>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">{res.avoidColours.map((c) => <div key={c.name} className="bg-ivory border border-stone p-4 flex items-center gap-3"><div className="w-10 h-10 border border-stone shrink-0" style={{ backgroundColor: c.hex }} /><div><p className="text-sm font-medium">{c.name}</p><p className="text-xs text-taupe">{c.note}</p></div></div>)}</div>
+            </div>
+          </div>
+        );
+      }
+
+      /* ---------------- PERSONAL STYLIST ---------------- */
+      function StylistScreen({ profile, wardrobe, bookmarks, toggleBookmark }) {
+        const [occ, setOcc] = useState('Office');
+        const [v, setV] = useState(0);
+        const outfit = generateStylistOutfit(profile, occ, v, wardrobe);
+        const saved = bookmarks.includes(outfit.id);
+
+        return (
+          <div className="space-y-8">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-stone">
+              <div><p className="text-[11px] uppercase tracking-widest text-olive">Module 03 · Rule-Based Curation</p><h1 className="font-serif text-4xl mt-1">Personal Stylist</h1></div>
+              <div className="flex flex-wrap gap-2 items-center">
+                <span className="px-3 py-2 bg-beige border border-stone text-[11px] flex items-center gap-1.5"><Icons.Info className="w-3.5 h-3.5 text-olive" /> Simulated Rule Engine (No live LLM)</span>
+                <button onClick={() => setV(v + 1)} className="px-4 py-2 bg-charcoal text-ivory text-xs uppercase tracking-widest flex items-center gap-2"><Icons.RefreshCw className="w-3.5 h-3.5" /> Alternate Look</button>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {['Casual','Office','Date','Party','Wedding','Travel'].map((o) => <button key={o} onClick={() => { setOcc(o); setV(0); }} className={`px-4 py-2 text-xs uppercase tracking-widest border ${occ === o ? 'bg-charcoal text-ivory border-charcoal' : 'bg-ivory border-stone'}`}>{o}</button>)}
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <div className="lg:col-span-7 bg-white/80 border border-stone p-6 space-y-4">
+                <div className="flex justify-between items-start gap-4">
+                  <div><span className="text-[10px] uppercase tracking-widest text-olive">{outfit.occasion} · {outfit.styleTag}</span><h2 className="font-serif text-3xl">{outfit.title}</h2><p className="text-xs text-espresso/75">{outfit.subtitle}</p></div>
+                  <button onClick={() => toggleBookmark(outfit.id)} className={`px-3 py-1.5 text-xs uppercase border ${saved ? 'bg-olive text-ivory border-olive' : 'border-stone'}`}>{saved ? 'Saved Look' : 'Save Look'}</button>
+                </div>
+                <div className="space-y-3 pt-2">
+                  {outfit.pieces.map((p) => (
+                    <div key={p.role} className="p-3.5 bg-ivory border border-stone flex justify-between items-center gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 border border-stone shrink-0" style={{ backgroundColor: p.hex }} />
+                        <div><p className="text-[10px] uppercase text-taupe">{p.role} · {p.colour}</p><p className="font-serif text-lg">{p.item}</p>{p.wardrobeMatch && <p className="text-[11px] text-olive">Closet Match: {p.wardrobeMatch}</p>}</div>
+                      </div>
+                      <span className="text-xs text-espresso/70 text-right max-w-[180px]">{p.fitNote}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="grid grid-cols-2 gap-3 pt-2 text-xs">
+                  <div className="p-3 bg-beige/60 border border-stone"><span className="text-[10px] uppercase text-taupe block">Footwear</span>{outfit.footwear}</div>
+                  <div className="p-3 bg-beige/60 border border-stone"><span className="text-[10px] uppercase text-taupe block">Accessories</span>{outfit.accessories.join(' · ')}</div>
+                </div>
+              </div>
+              <div className="lg:col-span-5 bg-charcoal text-ivory p-7 space-y-5">
+                <span className="text-[10px] uppercase tracking-widest text-stone">Stylist Rationale</span>
+                <p className="font-serif text-2xl leading-snug">{outfit.rationale}</p>
+                <div className="pt-4 border-t border-ivory/15"><p className="text-[10px] uppercase text-stone mb-1">Colour Harmony</p><p className="text-sm text-ivory/85">{outfit.colourHarmonyNote}</p></div>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      /* ---------------- DIGITAL WARDROBE ---------------- */
+      function WardrobeScreen({ wardrobe, setWardrobe, savedOutfits, setSavedOutfits, onDeleteItem, onRestore, notify }) {
+        const [filter, setFilter] = useState('All');
+        const [name, setName] = useState('');
+        const [cat, setCat] = useState('Tops');
+        const [brand, setBrand] = useState('Andamen');
+        const [sw, setSw] = useState(SWATCH_PRESETS[0]);
+        const [selIds, setSelIds] = useState([]);
+        const [outName, setOutName] = useState('');
+        const [err, setErr] = useState('');
+
+        useEffect(() => { setSelIds((prev) => prev.filter((id) => wardrobe.some((w) => w.id === id))); }, [wardrobe]);
+
+        const items = filter === 'All' ? wardrobe : wardrobe.filter((i) => i.category === filter);
+
+        const addPiece = (e) => {
+          e.preventDefault();
+          if (name.trim().length < 2) { setErr('Enter a garment name (min 2 chars).'); return; }
+          setErr('');
+          setWardrobe([{ id: `w-${Date.now()}`, name: name.trim(), category: cat, brand: brand.trim() || 'Atelier', colourName: sw.name, colourHex: sw.hex, fit: 'Tailored' }, ...wardrobe]);
+          setName(''); notify('Garment added.');
+        };
+
+        const createOutfit = (e) => {
+          e.preventDefault();
+          if (selIds.length < 2) return;
+          setSavedOutfits([{ id: `so-${Date.now()}`, name: outName.trim() || 'Curated Look', occasion: 'Casual', itemIds: selIds }, ...savedOutfits]);
+          setSelIds([]); setOutName(''); notify('Outfit combination saved.');
+        };
+
+        return (
+          <div className="space-y-8">
+            <div className="flex justify-between items-end pb-5 border-b border-stone">
+              <div><p className="text-[11px] uppercase tracking-widest text-olive">Module 04 · Closet & Synced Combinations</p><h1 className="font-serif text-4xl mt-1">Digital Wardrobe</h1></div>
+              {wardrobe.length === 0 && <button onClick={onRestore} className="px-4 py-2 border border-charcoal text-xs uppercase">Restore Sample Closet</button>}
+            </div>
+
+            <form onSubmit={addPiece} className="bg-white/80 border border-stone p-5 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
+              <div className="sm:col-span-2"><label className="text-[10px] uppercase text-taupe">Item Name *</label><input value={name} onChange={(e)=>setName(e.target.value)} placeholder="e.g. Merino Cardigan" className="w-full px-3 py-2 bg-ivory border border-stone text-xs" />{err && <p className="text-[11px] text-[#8F4D37]">{err}</p>}</div>
+              <div><label className="text-[10px] uppercase text-taupe">Category</label><select value={cat} onChange={(e)=>setCat(e.target.value)} className="w-full px-3 py-2 bg-ivory border border-stone text-xs">{['Tops','Outerwear','Trousers','Footwear','Accessories'].map((c)=><option key={c}>{c}</option>)}</select></div>
+              <div><label className="text-[10px] uppercase text-taupe">Brand</label><input value={brand} onChange={(e)=>setBrand(e.target.value)} className="w-full px-3 py-2 bg-ivory border border-stone text-xs" /></div>
+              <button type="submit" className="py-2 bg-charcoal text-ivory text-xs uppercase tracking-widest">+ Add Piece</button>
+              <div className="sm:col-span-5 flex flex-wrap gap-2 items-center pt-1">
+                <span className="text-[10px] uppercase text-taupe">Colour ({sw.name}):</span>
+                {SWATCH_PRESETS.map((s)=><button type="button" key={s.name} onClick={()=>setSw(s)} className={`w-6 h-6 rounded-full border-2 ${sw.name===s.name?'border-charcoal scale-110':'border-stone'}`} style={{backgroundColor:s.hex}} />)}
+              </div>
+            </form>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+              <div className="lg:col-span-8 space-y-4">
+                <div className="flex flex-wrap gap-2">{['All','Tops','Outerwear','Trousers','Footwear','Accessories'].map((c) => <button key={c} onClick={()=>setFilter(c)} className={`px-3 py-1 text-xs border ${filter===c?'bg-charcoal text-ivory border-charcoal':'bg-ivory border-stone'}`}>{c}</button>)}</div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {items.map((it) => {
+                    const sel = selIds.includes(it.id);
+                    return (
+                      <div key={it.id} className={`p-4 bg-white/80 border ${sel ? 'border-olive ring-1 ring-olive' : 'border-stone'}`}>
+                        <div className="flex justify-between items-start">
+                          <div className="flex gap-3"><div className="w-9 h-9 border border-stone shrink-0" style={{ backgroundColor: it.colourHex }} /><div><span className="text-[10px] uppercase text-taupe">{it.category} · {it.brand}</span><h3 className="font-serif text-lg leading-tight">{it.name}</h3><p className="text-[11px] text-taupe">{it.colourName}</p></div></div>
+                          <button onClick={() => onDeleteItem(it.id)} className="text-taupe hover:text-charcoal" title="Delete (updates saved outfits)"><Icons.Trash2 className="w-4 h-4" /></button>
+                        </div>
+                        <button onClick={() => setSelIds(sel ? selIds.filter((x)=>x!==it.id) : [...selIds, it.id])} className={`mt-3 w-full py-1.5 text-[11px] uppercase border ${sel?'bg-olive text-ivory border-olive':'bg-ivory border-stone'}`}>{sel ? 'Selected for Outfit' : '+ Pair in Outfit'}</button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="lg:col-span-4 space-y-5">
+                <form onSubmit={createOutfit} className="bg-beige/70 border border-stone p-5 space-y-3">
+                  <p className="text-xs uppercase tracking-widest text-olive">Outfit Builder ({selIds.length} selected)</p>
+                  <input value={outName} onChange={(e)=>setOutName(e.target.value)} placeholder="Outfit Title" className="w-full px-3 py-2 bg-ivory border border-stone text-xs" />
+                  <button type="submit" disabled={selIds.length < 2} className="w-full py-2 bg-charcoal text-ivory text-xs uppercase tracking-widest disabled:opacity-40">Save Combination</button>
+                </form>
+                <div className="bg-white/80 border border-stone p-5 space-y-3">
+                  <h3 className="font-serif text-xl">Saved Combinations ({savedOutfits.length})</h3>
+                  {savedOutfits.map((o) => (
+                    <div key={o.id} className="p-3 bg-ivory border border-stone text-xs space-y-1">
+                      <div className="flex justify-between font-medium"><span>{o.name}</span><button onClick={()=>setSavedOutfits(savedOutfits.filter((x)=>x.id!==o.id))} className="text-taupe">Remove</button></div>
+                      <p className="text-[11px] text-taupe">{o.itemIds.map((id)=>wardrobe.find((w)=>w.id===id)?.name).filter(Boolean).join(' · ')}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      /* ---------------- SHOPPING (INDIA-FIRST + INR + GAP ANALYSIS) ---------------- */
+      function ShoppingScreen({ profile, wardrobe, onAdd }) {
+        const [budget, setBudget] = useState('All');
+        const [cat, setCat] = useState('All');
+        const recs = getShoppingRecs(profile, wardrobe).filter((p) => (budget === 'All' || p.budgetTier === budget) && (cat === 'All' || p.category === cat));
+
+        return (
+          <div className="space-y-7">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-stone">
+              <div><p className="text-[11px] uppercase tracking-widest text-olive">Module 05 · India-First Capsule Curation</p><h1 className="font-serif text-4xl mt-1">Shopping Intelligence</h1></div>
+              <span className="px-3 py-2 bg-beige border border-stone text-[11px] flex items-center gap-1.5"><Icons.Info className="w-3.5 h-3.5 text-olive" /> Sample Products & Indicative INR Demo Pricing</span>
+            </div>
+            <div className="flex flex-wrap justify-between gap-3 bg-white/75 border border-stone p-4">
+              <div className="flex flex-wrap gap-2">{['All','Outerwear','Tops','Trousers','Footwear'].map((c)=><button key={c} onClick={()=>setCat(c)} className={`px-3 py-1 text-xs border ${cat===c?'bg-charcoal text-ivory border-charcoal':'bg-ivory border-stone'}`}>{c}</button>)}</div>
+              <select value={budget} onChange={(e)=>setBudget(e.target.value)} className="px-3 py-1.5 bg-ivory border border-stone text-xs"><option value="All">All INR Tiers</option><option value="Accessible">Accessible (₹1.5k–₹7k)</option><option value="Mid-Luxury">Mid-Luxury (₹7k–₹25k)</option><option value="Designer">Designer (₹25k+)</option></select>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {recs.map((p) => (
+                <div key={p.id} className="bg-white/80 border border-stone flex flex-col justify-between">
+                  <div>
+                    <div className="relative">
+                      <EditorialImage src={p.imageUrl} alt={p.name} className="w-full h-56" fallbackLabel={p.brand} />
+                      <span className="absolute top-2 left-2 bg-charcoal text-ivory px-2 py-1 text-[10px] uppercase">Fit Score: {p.alignmentScore}/100</span>
+                      <span className="absolute top-2 right-2 bg-ivory/95 px-2 py-1 text-[10px] border border-stone">Est. Size: {p.recommendedSize}</span>
+                    </div>
+                    <div className="p-5 space-y-2">
+                      <div className="flex justify-between text-xs text-taupe"><span>{p.brand}</span><span className="text-charcoal font-medium">{formatInr(p.priceInr)} <span className="text-[10px] text-taupe">(Demo)</span></span></div>
+                      <h3 className="font-serif text-2xl">{p.name}</h3>
+                      <p className="text-[11px] px-2 py-1 bg-beige/70 border border-stone/60">{p.gapNote}</p>
+                      <p className="text-xs text-olive">· {p.matchReasons[0]}</p>
+                    </div>
+                  </div>
+                  <div className="p-5 pt-0"><button onClick={() => onAdd(p)} disabled={p.inWardrobe} className={`w-full py-2 border text-xs uppercase tracking-widest ${p.inWardrobe ? 'bg-olive text-ivory border-olive' : 'border-charcoal hover:bg-charcoal hover:text-ivory'}`}>{p.inWardrobe ? 'In Digital Wardrobe' : 'Add to Digital Wardrobe'}</button></div>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      }
+
+      /* ---------------- UNIVERSAL FIT ENGINE ---------------- */
+      function FitEngineScreen({ profile, body }) {
+        const [brand, setBrand] = useState('Massimo Dutti');
+        const [cat, setCat] = useState('Tops');
+        const [fitOvr, setFitOvr] = useState(profile.preferredFit);
+        const [cS, setCS] = useState(String(body.measurementsUsed.chestCm));
+        const [wS, setWS] = useState(String(body.measurementsUsed.waistCm));
+        const [sS, setSS] = useState(String(body.measurementsUsed.shoulderCm));
+        const [iS, setIS] = useState(String(body.measurementsUsed.inseamCm));
+
+        useEffect(() => {
+          const f = analyzeBodyProportions(profile);
+          setFitOvr(profile.preferredFit); setCS(String(f.measurementsUsed.chestCm)); setWS(String(f.measurementsUsed.waistCm)); setSS(String(f.measurementsUsed.shoulderCm)); setIS(String(f.measurementsUsed.inseamCm));
+        }, [profile]);
+
+        const m = { chestCm: Number(cS), waistCm: Number(wS), shoulderCm: Number(sS), inseamCm: Number(iS) };
+        const errs = validateMeas({ chestCm: cS.trim()===''?0:m.chestCm, waistCm: wS.trim()===''?0:m.waistCm, shoulderCm: sS.trim()===''?0:m.shoulderCm, inseamCm: iS.trim()===''?0:m.inseamCm }, profile.heightCm);
+        const validMeas = Object.keys(errs).length ? body.measurementsUsed : m;
+        const effProf = { ...profile, preferredFit: fitOvr };
+        const rec = recommendBrandSize(brand, cat, effProf, validMeas);
+
+        return (
+          <div className="space-y-8">
+            <div className="pb-5 border-b border-stone">
+              <p className="text-[11px] uppercase tracking-widest text-olive">Module 06 · Measurement-Based Spec Architecture</p>
+              <h1 className="font-serif text-4xl mt-1">Universal Fit Engine</h1>
+            </div>
+            <div className="bg-beige border border-stone p-4 text-xs"><strong>Sample Garment Spec Architecture (Demo):</strong> Compares your chest, waist, shoulder, inseam, and desired fit ease against sample brand garment dimension specs—structured to plug in verified brand charts later.</div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <div className="lg:col-span-5 bg-white/80 border border-stone p-6 space-y-4">
+                <div><label className="text-[11px] uppercase text-taupe">Brand</label><select value={brand} onChange={(e)=>setBrand(e.target.value)} className="w-full px-3 py-2 bg-ivory border border-stone text-sm">{BRAND_GARMENT_PROFILES.map((b)=><option key={b.brand} value={b.brand}>{b.brand} — {b.indiaAvailability}</option>)}</select></div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div><label className="text-[11px] uppercase text-taupe">Category</label><select value={cat} onChange={(e)=>setCat(e.target.value)} className="w-full px-3 py-2 bg-ivory border border-stone text-sm"><option value="Tops">Tops</option><option value="Outerwear">Outerwear</option><option value="Trousers">Trousers</option></select></div>
+                  <div><label className="text-[11px] uppercase text-taupe">Fit Ease</label><select value={fitOvr} onChange={(e)=>setFitOvr(e.target.value)} className="w-full px-3 py-2 bg-ivory border border-stone text-sm">{['Tailored','Slim','Relaxed','Structured'].map((f)=><option key={f}>{f}</option>)}</select></div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div><label className="text-[11px] uppercase text-taupe">Chest (cm)</label><input type="number" value={cS} onChange={(e)=>setCS(e.target.value)} className="w-full px-3 py-2 bg-ivory border border-stone text-sm" />{errs.chestCm && <p className="text-[11px] text-[#8F4D37]">{errs.chestCm}</p>}</div>
+                  <div><label className="text-[11px] uppercase text-taupe">Waist (cm)</label><input type="number" value={wS} onChange={(e)=>setWS(e.target.value)} className="w-full px-3 py-2 bg-ivory border border-stone text-sm" />{errs.waistCm && <p className="text-[11px] text-[#8F4D37]">{errs.waistCm}</p>}</div>
+                  <div><label className="text-[11px] uppercase text-taupe">Shoulder (cm)</label><input type="number" value={sS} onChange={(e)=>setSS(e.target.value)} className="w-full px-3 py-2 bg-ivory border border-stone text-sm" />{errs.shoulderCm && <p className="text-[11px] text-[#8F4D37]">{errs.shoulderCm}</p>}</div>
+                  <div><label className="text-[11px] uppercase text-taupe">Inseam (cm)</label><input type="number" value={iS} onChange={(e)=>setIS(e.target.value)} className="w-full px-3 py-2 bg-ivory border border-stone text-sm" />{errs.inseamCm && <p className="text-[11px] text-[#8F4D37]">{errs.inseamCm}</p>}</div>
+                </div>
+              </div>
+
+              <div className="lg:col-span-7 bg-charcoal text-ivory p-7 space-y-4">
+                <div className="flex justify-between items-start gap-2"><span className="text-[10px] uppercase tracking-widest text-stone">Suggested Size · {rec.brand} ({cat})</span><span className="text-[11px] text-stone">{rec.dataBasisLabel}</span></div>
+                <div className="flex items-baseline gap-4"><span className="font-serif text-6xl">{rec.recommendedSize}</span><span className="px-3 py-1 bg-olive text-xs uppercase">{rec.fitVerdict}</span></div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">{rec.breakdown.map((r)=><div key={r.label} className="bg-espresso p-3 border border-ivory/10"><p className="text-[10px] uppercase text-stone">{r.label}</p><p className="text-xs mt-1">{r.value}</p></div>)}</div>
+                <p className="text-sm text-ivory/90 leading-relaxed pt-2 border-t border-ivory/15">{rec.explanation}</p>
+              </div>
+            </div>
+
+            <div className="bg-white/80 border border-stone p-6 overflow-x-auto">
+              <h3 className="font-serif text-2xl mb-4">Cross-Brand Spec Comparison ({cat})</h3>
+              <table className="w-full text-left text-sm">
+                <thead><tr className="border-b border-stone text-[11px] uppercase text-taupe"><th className="py-2">Brand</th><th className="py-2">Size</th><th className="py-2">Expected Fit</th><th className="py-2">Spec Status</th><th className="py-2">Cut Philosophy</th></tr></thead>
+                <tbody className="divide-y divide-stone/50">
+                  {BRAND_GARMENT_PROFILES.map((bp) => {
+                    const r = recommendBrandSize(bp.brand, cat, effProf, validMeas);
+                    return (
+                      <tr key={bp.brand} onClick={() => setBrand(bp.brand)} className={`cursor-pointer ${bp.brand === brand ? 'bg-beige/70' : 'hover:bg-ivory'}`}>
+                        <td className="py-3 font-medium">{bp.brand}<span className="block text-[10px] text-taupe font-normal">{bp.indiaAvailability}</span></td>
+                        <td className="py-3 font-serif text-xl">{r.recommendedSize}</td>
+                        <td className="py-3 text-xs text-olive">{r.fitVerdict}</td>
+                        <td className="py-3 text-[11px] text-taupe">Sample Demo Spec</td>
+                        <td className="py-3 text-xs text-espresso/80">{bp.cutPhilosophy}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+    </script>
+  </body>
+</html>
