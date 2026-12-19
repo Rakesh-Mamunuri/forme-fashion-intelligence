@@ -1,4 +1,4 @@
-![FORME Banner](forme-banner.png)
+![FORME Banner](Gemini_Generated_Image_e74f8e2b1e9c725b.png)
 
 FORME
 
