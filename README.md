@@ -1,3 +1,5 @@
+![FORME Banner](forme-banner.png)
+
 FORME
 
 KNOW YOUR FORM. DEFINE YOUR STYLE.
