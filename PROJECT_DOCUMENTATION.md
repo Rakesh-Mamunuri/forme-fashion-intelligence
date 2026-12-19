@@ -184,26 +184,25 @@ FORME is designed around a central Personal Style Profile connected to six fashi
 6.1 Architecture Diagram
 
 flowchart TD
+### 6.1 Architecture Diagram
+
+```mermaid
+flowchart TD
     A[FORME User] --> B[User Onboarding]
     B --> C[Personal Style Profile]
-
     C --> D[Body Intelligence]
     C --> E[Colour Intelligence]
     C --> F[AI Personal Stylist]
     C --> G[Digital Wardrobe]
     C --> H[Shopping Intelligence]
     C --> I[Universal Fit Engine]
-
-    D --> J[Personalised Results]
+    D --> J[Personalised Recommendations]
     E --> J
     F --> J
     G --> J
     H --> J
     I --> J
-
-    J --> K[Style Guidance]
-    J --> L[Outfit Recommendations]
-    J --> M[Clothing Fit Guidance]
+```
 
 6.2 Architecture Components
 
